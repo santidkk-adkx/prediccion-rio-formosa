@@ -1,0 +1,96 @@
+"""Pronósticos del INA como insumo y combinación ponderada por acierto verificado.
+
+Tres pronósticos de Formosa por horizonte k:
+  P  "propio": nuestro modelo (alturas + lluvias)                    -> columna F+k del historial
+  D  "con trayectoria INA": nuestro modelo + Pilcomayo y Corrientes futuros según el INA -> D+k
+  I  "INA": pronóstico oficial del INA para Formosa, ajustado a la última lectura          -> I+k
+
+El combinado pondera cada uno por la inversa de su error cuadrático medio verificado en ese
+horizonte. Con pocos casos verificados los pesos se acercan a partes iguales (prior con N0 casos
+ficticios de error típico (0,02·k m)²) y se van separando a medida que se acumula historial.
+"""
+import json
+
+import numpy as np
+import pandas as pd
+
+import modelo as M
+
+FUENTES = {"F": "propio", "D": "con_ina", "I": "ina"}
+N0 = 10  # peso del prior, en casos
+
+
+def _serie_ina(var):
+    """Valor central del pronóstico del INA por día local (UTC−3), interpolado a diario."""
+    path = M.DATA / f"ina_pronostico_{var}.json"
+    if not path.exists():
+        return pd.Series(dtype=float)
+    d = json.load(open(path))
+    rows = [x for x in d["series"][0]["pronosticos"] if x.get("qualifier") in ("main", "medio", None)]
+    if not rows:
+        return pd.Series(dtype=float)
+    t = (pd.to_datetime([x["timestart"] for x in rows], utc=True).tz_localize(None)
+         - pd.Timedelta(hours=3)).normalize()
+    s = pd.Series([x["valor"] for x in rows], index=t).groupby(level=0).mean().sort_index()
+    return s.asfreq("D").interpolate()
+
+
+def trayectoria_ina(var, hoy, obs_hoy):
+    """Pronóstico del INA desde mañana, desplazado para que hoy coincida con lo observado.
+    Si la corrida no llega a cubrir hoy, se devuelve vacía (no se extrapola)."""
+    s = _serie_ina(var)
+    if hoy not in s.index:
+        return pd.Series(dtype=float)
+    s = s - s[hoy] + obs_hoy
+    return s[s.index > hoy]
+
+
+def con_trayectoria(df, eq, x_hoy, hoy, cols, trayP, trayC, k):
+    """Pronóstico 'D' para el horizonte k, o None si el INA no cubre t+k."""
+    f = hoy + pd.Timedelta(days=k)
+    if f not in trayP.index or f not in trayC.index:
+        return None
+    fut = pd.DataFrame({"P_k": [trayP[f]], "C_k": [trayC[f]],
+                        "P_media": [trayP[(trayP.index > hoy) & (trayP.index <= f)].mean()]}, index=[hoy])
+    _, lin, gbm = M.entrenar_fut(df, cols, k)
+    X = x_hoy.join(M.variables_futuro(df.loc[[hoy]], eq, fut))
+    c, _, _ = M.predecir((lin, gbm), X)
+    return float(df.F[hoy] + c[0])
+
+
+def verificar(hist, F_obs):
+    """Errores (pronóstico − observado) por fuente y horizonte, con lo que ya ocurrió."""
+    filas = []
+    for _, r in hist.iterrows():
+        d0 = pd.Timestamp(r["ultimo_dato"])
+        for k in M.HORIZONTES:
+            obs = F_obs.get(d0 + pd.Timedelta(days=k))
+            if obs is None or pd.isna(obs):
+                continue
+            for pref in FUENTES:
+                col = f"{pref}+{k}"
+                if col in r and pd.notna(r[col]):
+                    filas.append({"k": k, "fuente": pref, "err": float(r[col]) - float(obs),
+                                  "emitido": r["ultimo_dato"]})
+    return pd.DataFrame(filas, columns=["k", "fuente", "err", "emitido"])
+
+
+def pesos(errores, k, disponibles):
+    m0 = (0.02 * k) ** 2
+    w = {}
+    for pref in disponibles:
+        e = errores[(errores.k == k) & (errores.fuente == pref)].err if len(errores) else pd.Series(dtype=float)
+        mse = (float((e ** 2).sum()) + N0 * m0) / (len(e) + N0)
+        w[pref] = 1.0 / mse
+    tot = sum(w.values())
+    return {p: v / tot for p, v in w.items()}
+
+
+def resumen_acierto(errores):
+    if not len(errores):
+        return []
+    g = errores.groupby(["k", "fuente"]).err
+    t = pd.DataFrame({"n": g.size(), "rmse_cm": g.apply(lambda e: np.sqrt((e ** 2).mean()) * 100),
+                      "sesgo_cm": g.mean() * 100}).round(1).reset_index()
+    t["fuente"] = t.fuente.map(FUENTES)
+    return t.to_dict("records")

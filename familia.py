@@ -1,0 +1,447 @@
+"""Página simple para compartir (celular primero) y tarjeta de vista previa para WhatsApp.
+
+Uso: familia.generar(salida_dict, carpeta) escribe carpeta/index.html y carpeta/tarjeta.png.
+La dirección pública se toma de URL_PUBLICA (hace falta para la imagen de vista previa).
+"""
+import json
+import os
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import matplotlib
+import numpy as np
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
+
+BASE = Path(__file__).parent
+URL_PUBLICA = os.environ.get("URL_PUBLICA", "https://santidkk-adkx.github.io/rio-formosa/")
+TAUS = [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95]
+VENTANAS = (3, 7, 14)
+TIPOS = {"historico": "histórico", "oficial": "oficial", "referencia": "referencia",
+         "estimado": "estimado", "sin_dato": "sin dato"}
+
+
+def cargar_referencias():
+    """Alturas de referencia (referencias.json). Solo se muestran: no entran en el pronóstico."""
+    f = BASE / "referencias.json"
+    return json.loads(f.read_text())["referencias"] if f.exists() else []
+
+
+REFERENCIAS = cargar_referencias()
+CRECIDA_1983 = next((r["altura"] for r in REFERENCIAS if r["id"] == "c83"), 10.73)
+DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+         "septiembre", "octubre", "noviembre", "diciembre"]
+
+AZUL = "#257de0"
+ESTADOS = {  # estado: (color, color del texto sobre el color, icono, etiqueta)
+    "normal": ("#0aac23", "#ffffff", "✓", "Normal"),
+    "alerta": ("#fbb315", "#0b0b0b", "!", "Alerta"),
+    "evacuacion": ("#dc3c3d", "#ffffff", "!", "Evacuación"),
+}
+
+
+def _d(s):
+    return datetime.strptime(s[:10], "%Y-%m-%d")
+
+
+def _corta(s):
+    d = _d(s)
+    return f"{DIAS[d.weekday()]} {d.day}/{d.month}"
+
+
+def _larga(s):
+    d = _d(s)
+    nombres = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+    return f"el {nombres[d.weekday()]} {d.day} de {MESES[d.month - 1]}"
+
+
+def _m(v):
+    return f"{v:.2f}".replace(".", ",")
+
+
+def _dm(s):
+    d = _d(s)
+    return f"{d.day}/{d.month}"
+
+
+def prob_superar(pron, altura, hasta_k, taus=TAUS):
+    """Probabilidad aproximada de que el río pase `altura` algún día hasta `hasta_k`: la mayor de
+    las probabilidades diarias, interpoladas entre los cuantiles del pronóstico (que salen de los
+    errores del pronóstico en situaciones parecidas del pasado). Por fuera de los cuantiles 5 y 95
+    se devuelve 0,025 o 0,975 (se muestran como "menos de 5 %" y "más de 95 %")."""
+    mejor = None
+    for p in pron:
+        q = p.get("cuantiles")
+        if p["k"] > hasta_k or not q:
+            continue
+        if altura <= q[0]:
+            pr = 0.975
+        elif altura >= q[-1]:
+            pr = 0.025
+        else:  # cuantiles repetidos (banda recortada): se separan apenas para interpolar
+            pr = 1 - float(np.interp(altura, np.array(q) + np.arange(len(q)) * 1e-6, taus))
+        mejor = pr if mejor is None else max(mejor, pr)
+    return mejor
+
+
+def pct(pr):
+    if pr is None:
+        return "sin dato"
+    if pr < 0.05:
+        return "menos de 5 %"
+    if pr > 0.95:
+        return "más de 95 %"
+    return f"{int(round(pr * 20)) * 5} %"
+
+
+def referencias(s, f0):
+    """Cada referencia con lo que muestra la página: si ya se superó, probabilidad de superarla en
+    3, 7 y 14 días (si la altura no es demasiado incierta) y fecha en que la alcanzaría el central."""
+    pron = s["pronostico"]
+    taus = s.get("banda", {}).get("cuantiles", TAUS)
+    out = []
+    for r in REFERENCIAS:
+        h = r.get("altura")
+        x = {k: r.get(k) for k in ("id", "nombre", "corto", "altura", "tipo", "incertidumbre", "visible",
+                                   "color", "texto", "fuentes")}
+        x["ya_superada"] = h is not None and f0 >= h
+        x["prob"] = None
+        x["fecha_central"] = None
+        if h is not None and not x["ya_superada"]:
+            cruce = next((p["fecha"] for p in pron if p["central"] >= h), None)
+            x["fecha_central"] = cruce
+            if (r.get("incertidumbre") or 0) <= 0.5:
+                x["prob"] = {str(n): prob_superar(pron, h, n, taus) for n in VENTANAS}
+        out.append(x)
+    return out
+
+
+def _pico_de(pron):
+    """Para salidas viejas sin "pico": el mismo cálculo que pronostico.pico."""
+    cmax = max(p["central"] for p in pron)
+    meseta = [p for p in pron if p["central"] >= cmax - 0.10]
+    top = max(pron, key=lambda p: p["central"])
+    return {"central": cmax, "fecha": top["fecha"], "desde": meseta[0]["fecha"], "hasta": meseta[-1]["fecha"],
+            "bajo": max(p["p10"] for p in pron), "alto": max(p["p90"] for p in pron),
+            "abierto": meseta[-1]["k"] == pron[-1]["k"]}
+
+
+def estado(v, niv):
+    if v >= niv["evacuacion"]:
+        return "evacuacion"
+    if v >= niv["alerta"]:
+        return "alerta"
+    return "normal"
+
+
+def resumen(s):
+    """Todo lo que muestra la página, ya en palabras."""
+    niv = s["niveles"]
+    obs = [o for o in s["observado"] if o.get("F") is not None]
+    hoy, ayer = obs[-1], obs[-2]
+    pron = s["pronostico"]
+    f0 = s["actual"]["F"]
+    cambio = round((f0 - ayer["F"]) * 100)
+    pk = s.get("pico") or _pico_de(pron)
+
+    if cambio >= 3:
+        tend = f"Subió {cambio} cm en el último día."
+    elif cambio <= -3:
+        tend = f"Bajó {-cambio} cm en el último día."
+    else:
+        tend = "Se mantuvo estable en el último día."
+
+    partes = []
+    cruce = s["cruces"].get("evacuacion_central")
+    if f0 < niv["evacuacion"] and cruce:
+        partes.append(f"supere la cota de evacuación ({_m(niv['evacuacion'])} m) {_larga(cruce)}")
+    if pk["central"] > f0 + 0.05:
+        rango = (f"de entre {_m(pk['bajo'])} y {_m(pk['alto'])} m "
+                 f"(lo más probable, unos {_m(pk['central'])} m)")
+        if pk["abierto"]:
+            partes.append(f"siga alto o subiendo por lo menos hasta {_larga(pk['hasta'])}, con un máximo {rango}")
+        elif pk["desde"] == pk["hasta"]:
+            partes.append(f"llegue a un máximo {rango} alrededor {_larga(pk['fecha']).replace('el ', 'del ', 1)}")
+        else:
+            partes.append(f"llegue a un máximo {rango} entre {_larga(pk['desde'])} y {_larga(pk['hasta'])}")
+    if partes:
+        frase = tend + " Se espera que " + " y que ".join(partes) + "."
+    else:
+        frase = tend + " No se esperan subas importantes en las próximas dos semanas."
+
+    refs = referencias(s, f0)
+    gen = datetime.fromisoformat(s["generado"]) - timedelta(hours=3)  # la corrida guarda hora UTC
+    return {
+        "hoy": hoy["fecha"], "f0": f0, "cambio_cm": cambio, "estado": estado(f0, niv),
+        "frase": frase, "manana": pron[0], "semana": pron[6], "pico": pk, "refs": refs,
+        "actualizado": f"{DIAS[gen.weekday()]} {gen.day}/{gen.month} a las {gen:%H:%M}",
+        "niveles": niv,
+    }
+
+
+def comparacion(s, r, hist):
+    """Compara la altura de hoy con lo que pronosticó la corrida anterior para hoy,
+    y el máximo esperado de hoy con el de esa corrida."""
+    import pandas as pd
+    hist = Path(hist)
+    if not hist.exists():
+        return None
+    h = pd.read_csv(hist)
+    prev = h[h.ultimo_dato < r["hoy"]].sort_values("ultimo_dato")
+    if prev.empty:
+        return None
+    p = prev.iloc[-1]
+    k = (_d(r["hoy"]) - _d(p["ultimo_dato"])).days
+    col = f"X+{k}" if pd.notna(p.get(f"X+{k}")) else f"F+{k}"
+    if k < 1 or pd.isna(p.get(col)):
+        return None
+    esperado = float(p[col])
+    dif = round((r["f0"] - esperado) * 100)
+    picos = [float(p[c]) for c in p.index if c.startswith("X+") and pd.notna(p[c])] or \
+            [float(p[c]) for c in p.index if c.startswith("F+") and pd.notna(p[c])]
+    pico_ant = max(picos) if picos else None
+    cuando = "ayer" if k == 1 else f"hace {k} días"
+    sube = r["cambio_cm"] > 0
+    if abs(dif) <= 5:
+        clave, titulo = "igual", "Como se esperaba"
+    elif dif > 0:
+        clave, titulo = "mas", ("Sube más rápido de lo previsto" if sube else "Baja más lento de lo previsto")
+    else:
+        clave, titulo = "menos", ("Sube más lento de lo previsto" if sube else "Baja más rápido de lo previsto")
+    txt = (f"El pronóstico de {cuando} esperaba {_m(esperado)} m para hoy y el río marcó {_m(r['f0'])} m"
+           + ("." if dif == 0 else f" ({abs(dif)} cm {'más' if dif > 0 else 'menos'}).")
+           )
+    if pico_ant is not None:
+        dp = round((r["pico"]["central"] - pico_ant) * 100)  # máximo del central, como en el historial
+        if dp >= 5:
+            txt += f" Con los datos nuevos, el máximo esperado sube de {_m(pico_ant)} a {_m(r['pico']['central'])} m."
+        elif dp <= -5:
+            txt += f" Con los datos nuevos, el máximo esperado baja de {_m(pico_ant)} a {_m(r['pico']['central'])} m."
+        else:
+            txt += f" El máximo esperado se mantiene en unos {_m(r['pico']['central'])} m."
+    corto = titulo if clave == "igual" else f"{titulo} ({'+' if dif > 0 else '−'}{abs(dif)} cm)"
+    return {"clave": clave, "titulo": titulo, "texto": txt, "corto": corto, "dif_cm": dif,
+            "icono": {"igual": "=", "mas": "▲", "menos": "▼"}[clave]}
+
+
+# ---------------------------------------------------------------- página
+def _etiqueta_pico(pk):
+    if pk["abierto"]:
+        return f"Pico: {_dm(pk['desde'])} o después"
+    if pk["desde"] == pk["hasta"]:
+        return f"Pico esperado ({_dm(pk['fecha'])})"
+    return f"Pico esperado ({_dm(pk['desde'])} al {_dm(pk['hasta'])})"
+
+
+def _esc(t):
+    return (t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+
+
+def linea_1983(r):
+    c = next((x for x in r["refs"] if x["id"] == "c83"), None)
+    if not c:
+        return ""
+    if c["ya_superada"]:
+        return f'<p class="p83">El río ya superó la crecida del 83 ({_m(c["altura"])} m).</p>'
+    if not c["prob"]:
+        return ""
+    return (f'<p class="p83">Crecida del 83 ({_m(c["altura"])} m): probabilidad de superarla '
+            f'en 7 días <b>{pct(c["prob"]["7"])}</b> y en 2 semanas <b>{pct(c["prob"]["14"])}</b>.</p>')
+
+
+def items_referencias(r):
+    out = []
+    for x in r["refs"]:
+        h = x["altura"]
+        unc = x.get("incertidumbre")
+        alt = ("sin altura" if h is None else
+               (f"≈ {_m(h)} m" if x["tipo"] == "estimado" else f"{_m(h)} m")
+               + (f' <small>± {_m(unc).rstrip("0").rstrip(",")}</small>' if unc else ""))
+        boton = (f'<div class="rb"><span class="ln" aria-hidden="true"'
+                 + (f' style="background:{x["color"]}"' if h is not None else "") + '></span>'
+                 f'<span class="rn">{_esc(x["nombre"])}<span class="rt">{TIPOS[x["tipo"]]}</span></span>'
+                 f'<span class="ra">{alt}</span></div>')
+        if h is None:
+            linea = ""
+        elif x["ya_superada"]:
+            linea = f'<p class="rp"><b>Ya superada</b>: hoy el río está en {_m(r["f0"])} m.</p>'
+        elif x["prob"]:
+            linea = ('<p class="rp">Probabilidad de superarla: '
+                     + " · ".join(f'en {n} días <b>{pct(x["prob"][str(n)])}</b>' for n in VENTANAS) + "</p>")
+        elif x["fecha_central"]:
+            linea = (f'<p class="rp">Con el pronóstico más probable, el río llegaría a esa altura '
+                     f'el {_corta(x["fecha_central"])}.</p>')
+        else:
+            linea = '<p class="rp">El pronóstico más probable no llega a esa altura en 2 semanas.</p>'
+        fuentes = " · ".join(f'<a href="{_esc(f["url"])}" target="_blank" rel="noopener">{_esc(f["texto"])}</a>'
+                             for f in x.get("fuentes") or [])
+        out.append(f'<li>{boton}{linea}<p class="rx">{_esc(x["texto"])}</p>'
+                   + (f'<p class="rf">Fuentes: {fuentes}</p>' if fuentes else "") + "</li>")
+    return "\n".join(out)
+
+
+def html(s, path, r):
+    obs = [{"f": o["fecha"], "v": o["F"]} for o in s["observado"][-15:] if o.get("F") is not None]
+    pron = [{"f": p["fecha"], "v": p["central"], "a": p["p10"], "b": p["p90"]} for p in s["pronostico"]]
+    refs = [{"id": x["id"], "n": x["corto"], "v": x["altura"], "c": x["color"], "on": x["visible"],
+             "e": x["tipo"] == "estimado"} for x in r["refs"] if x["altura"] is not None]
+    datos = {"obs": obs, "pron": pron, "niv": s["niveles"], "refs": refs}
+    col, tinta, icono, etiqueta = ESTADOS[r["estado"]]
+    m, w, pk = r["manana"], r["semana"], r["pico"]
+    signo = "+" if r["cambio_cm"] > 0 else ""
+
+    filas = []
+    prev = r["f0"]
+    for p in s["pronostico"]:
+        e = estado(p["central"], s["niveles"])
+        d = round((p["central"] - prev) * 100)
+        prev = p["central"]
+        flecha = "▲" if d > 0 else ("▼" if d < 0 else "＝")
+        filas.append(
+            f'<li><span class="dia">{_corta(p["fecha"])}</span>'
+            f'<span class="pt" style="background:{ESTADOS[e][0]}" title="{ESTADOS[e][3]}"></span>'
+            f'<span class="val">{_m(p["central"])} m</span>'
+            f'<span class="dif">{flecha} {abs(d)} cm</span>'
+            f'<span class="rng">{_m(p["p10"])} a {_m(p["p90"])}</span></li>')
+
+    titulo = f"Pronóstico no oficial · Río Paraguay en Formosa: {_m(r['f0'])} m"
+    fechas = (_dm(pk["fecha"]) if pk["desde"] == pk["hasta"] else f"{_dm(pk['desde'])}–{_dm(pk['hasta'])}")
+    c83 = next((x for x in r["refs"] if x["id"] == "c83" and x["prob"]), None)
+    desc = ("Estimación personal, no oficial · " + ((r["comp"]["corto"] + " · ") if r.get("comp") else "")
+            + f"Mañana {_m(m['central'])} m · pico {_m(pk['bajo'])}–{_m(pk['alto'])} m "
+            + f"({fechas}{' o después' if pk['abierto'] else ''})"
+            + (f" · superar 1983 en 2 semanas: {pct(c83['prob']['14'])}" if c83 else ""))
+    version = s["generado"].replace(":", "").replace("-", "")
+
+    pagina = PLANTILLA
+    for k, v in {
+        "__TITULO__": titulo, "__DESC__": _esc(desc), "__URL__": URL_PUBLICA,
+        "__IMG__": f"{URL_PUBLICA}tarjeta.png?v={version}",
+        "__COLOR__": col, "__TINTA__": tinta, "__ICONO__": icono, "__ETIQUETA__": etiqueta,
+        "__HOY__": _m(r["f0"]), "__FECHA_HOY__": _corta(r["hoy"]),
+        "__CAMBIO__": f"{signo}{r['cambio_cm']} cm desde ayer",
+        "__FRASE__": r["frase"],
+        "__P83__": linea_1983(r),
+        "__COMP__": (f'<div class="comp {r["comp"]["clave"]}"><b><i aria-hidden="true">{r["comp"]["icono"]}</i>'
+                     f'{r["comp"]["titulo"]}</b><p>{r["comp"]["texto"]}</p></div>') if r.get("comp") else "",
+        "__MANANA__": _m(m["central"]), "__MANANA_RNG__": f"{_m(m['p10'])} a {_m(m['p90'])}",
+        "__SEMANA__": _m(w["central"]), "__SEMANA_LBL__": _corta(w["fecha"]),
+        "__SEMANA_RNG__": f"{_m(w['p10'])} a {_m(w['p90'])}",
+        "__PICO__": _m(pk["central"]), "__PICO_LBL__": _etiqueta_pico(pk),
+        "__PICO_RNG__": f"{_m(pk['bajo'])} a {_m(pk['alto'])}",
+        "__FILAS__": "\n".join(filas),
+        "__REFS__": items_referencias(r),
+        "__ALERTA__": _m(s["niveles"]["alerta"]), "__EVAC__": _m(s["niveles"]["evacuacion"]),
+        "__ACTUALIZADO__": r["actualizado"],
+        "__DATOS__": json.dumps(datos, ensure_ascii=False),
+    }.items():
+        pagina = pagina.replace(k, v)
+    Path(path).write_text(pagina)
+
+
+# ---------------------------------------------------------------- tarjeta para WhatsApp
+def tarjeta(s, path, r):
+    col, tinta, icono, etiqueta = ESTADOS[r["estado"]]
+    fig = plt.figure(figsize=(12, 6.3), dpi=100)
+    fig.patch.set_facecolor("#ffffff")
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_axis_off()
+    ax.set_xlim(0, 1200)
+    ax.set_ylim(630, 0)
+
+    ax.text(60, 70, "Río Paraguay en Formosa", fontsize=30, weight="bold", color="#0b0b0b", va="center")
+    ax.text(60, 112, f"Pronóstico no oficial · actualizado el {r['actualizado']}", fontsize=17,
+            color="#5c5c5c", va="center")
+    ax.add_patch(FancyBboxPatch((60, 150), 230, 50, boxstyle="round,pad=0,rounding_size=25",
+                                fc=col, ec="none"))
+    ax.text(175, 176, f"{icono}  {etiqueta}", fontsize=21, weight="bold", color=tinta, ha="center", va="center")
+    ax.text(52, 290, f"{_m(r['f0'])} m", fontsize=88, weight="bold", color="#0b0b0b", va="center")
+    signo = "+" if r["cambio_cm"] > 0 else ""
+    ax.text(62, 386, f"{signo}{r['cambio_cm']} cm desde ayer", fontsize=20, color="#3d3d3d", va="center")
+    if r.get("comp"):
+        ax.text(62, 426, f"{r['comp']['icono']} {r['comp']['corto']}", fontsize=20, weight="bold",
+                color="#1a5fb0", va="center")
+
+    m, pk = r["manana"], r["pico"]
+    for i, (t, v, sub) in enumerate([
+        ("Mañana", f"{_m(m['central'])} m", _corta(m["fecha"])),
+        (_etiqueta_pico(pk), f"≈ {_m(pk['central'])} m", f"entre {_m(pk['bajo'])} y {_m(pk['alto'])} m"),
+    ]):
+        y = 475
+        x = 60 + i * 330
+        ax.text(x, y, t, fontsize=18, color="#5c5c5c", va="center")
+        ax.text(x, y + 45, v, fontsize=36, weight="bold", color="#0b0b0b", va="center")
+        ax.text(x, y + 85, sub, fontsize=17, color="#5c5c5c", va="center")
+
+    # mini gráfico a la derecha
+    g = fig.add_axes([0.62, 0.12, 0.35, 0.62])
+    obs = [o for o in s["observado"][-15:] if o.get("F") is not None]
+    xo = list(range(-len(obs) + 1, 1))
+    yo = [o["F"] for o in obs]
+    pr = s["pronostico"]
+    xp = [0] + [p["k"] for p in pr]
+    yp = [r["f0"]] + [p["central"] for p in pr]
+    g.fill_between(xp, [r["f0"]] + [p["p10"] for p in pr], [r["f0"]] + [p["p90"] for p in pr],
+                   color=AZUL, alpha=0.15, lw=0)
+    g.plot(xo, yo, color=AZUL, lw=3.5, solid_capstyle="round")
+    g.plot(xp, yp, color=AZUL, lw=3.5, ls=(0, (2, 1.4)))
+    niv = s["niveles"]
+    lo = min(yo + [p["p10"] for p in pr]) - 0.3
+    defensa = next((x for x in r["refs"] if x["id"] == "defensa" and x["altura"]), None)
+    lineas = [(niv["alerta"], "#a06d00", "Alerta", "-"), (niv["evacuacion"], "#dc3c3d", "Evacuación", "-"),
+              (CRECIDA_1983, "#5c5c5c", "1983", "--")]
+    if defensa:
+        lineas.append((defensa["altura"], defensa["color"], "Defensa", "--"))
+    hi = max([v + 0.2 for v, *_ in lineas] + [max(p["p90"] for p in pr)]) + 0.25
+    for v, c, t, ls in lineas:
+        g.axhline(v, color=c, lw=1.6, ls=ls)
+        g.text(xo[0], v + 0.06, f"{t} {_m(v)}", color=c, fontsize=13, va="bottom")
+    g.axvline(0, color="#8a8a8a", lw=1, ls=":")
+    g.text(0.3, lo + 0.08, "hoy", color="#5c5c5c", fontsize=13)
+    g.set_ylim(lo, hi)
+    g.set_xlim(xo[0], xp[-1])
+    g.set_xticks([])
+    g.tick_params(axis="y", labelsize=13, colors="#5c5c5c", length=0)
+    g.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: _m(v).rstrip("0").rstrip(",")))
+    for sp in g.spines.values():
+        sp.set_visible(False)
+    g.grid(axis="y", color="#e7e7e7", lw=1)
+    g.set_axisbelow(True)
+    fig.text(0.62, 0.79, "Últimos 15 días y próximas 2 semanas", fontsize=15, color="#3d3d3d")
+    c83 = next((x for x in r["refs"] if x["id"] == "c83"), None)
+    if c83 and c83["prob"]:
+        fig.text(0.62, 0.045, f"Superar 1983 en 2 semanas: {pct(c83['prob']['14'])}",
+                 fontsize=16, weight="bold", color="#3d3d3d")
+    fig.savefig(path, dpi=100)
+    plt.close(fig)
+
+
+def generar(s, carpeta, hist=None):
+    carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    r = resumen(s)
+    r["comp"] = comparacion(s, r, hist or Path(__file__).parent / "salida" / "historial.csv")
+    html(s, carpeta / "index.html", r)
+    tarjeta(s, carpeta / "tarjeta.png", r)
+    (carpeta / "referencias.json").write_text(json.dumps(
+        {"generado": s["generado"], "altura_hoy": r["f0"],
+         "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
+         "referencias": [{k: x[k] for k in ("id", "nombre", "altura", "tipo", "incertidumbre", "ya_superada",
+                                            "prob", "fecha_central")} for x in r["refs"]]},
+        ensure_ascii=False, indent=1))
+    # sin robots.txt: en un sitio de proyecto de GitHub Pages no tendría efecto, y además
+    # bloquear el rastreo impediría que Google lea el <meta name="robots" content="noindex">
+    (carpeta / "robots.txt").unlink(missing_ok=True)
+    return r
+
+
+PLANTILLA = (Path(__file__).parent / "plantilla_familia.html").read_text() if (
+    Path(__file__).parent / "plantilla_familia.html").exists() else ""
+
+if __name__ == "__main__":
+    base = Path(__file__).parent
+    PLANTILLA = (base / "plantilla_familia.html").read_text()
+    print(generar(json.load(open(base / "salida" / "pronostico.json")), base / "publico"))

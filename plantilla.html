@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pronóstico del río Paraguay en Formosa</title>
+<meta name="claude:search" content="Pronóstico diario a 14 días de la altura del río Paraguay en Puerto Formosa, con las alturas observadas de Puerto Pilcomayo y Corrientes, lluvias en la cuenca y la comparación con el pronóstico oficial. Gráfico de líneas con banda de incertidumbre, niveles de alerta y evacuación, tabla día por día y explicación del modelo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121821);--band:light-dark(#0f3d5e,#0b2236);--ink:light-dark(#1a1817,#eceff3);--soft:light-dark(#5b6470,#a3adb9);--grid:light-dark(#e7e9ec,#26303c);
+--f:light-dark(#257de0,#338ced);--p:light-dark(#f47230,#e76624);--c:light-dark(#00b894,#00a888);--ina:light-dark(#7d848e,#9aa3ad);--warn:light-dark(#b07800,#e0a526);--crit:light-dark(#b0413e,#eb6263);--acc:#ff7a1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:28px 16px 24px}
+.w{max-width:1240px;margin:0 auto;padding:0 16px}
+header .w{padding:0}
+h1{font-size:clamp(26px,4.2vw,44px);line-height:1.08;font-weight:800;margin:0 0 10px;max-width:24ch}
+header p{margin:0;color:#c9d6e2;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:22px}
+.kpi{border-top:2px solid rgba(255,255,255,.35);padding-top:8px}
+.kpi b{display:block;font-size:30px;font-weight:800;line-height:1.1}
+.kpi span{font-size:14px;color:#c9d6e2}
+.kpi.hot b{color:var(--acc)}
+section{padding:28px 0}
+h2{font-size:24px;line-height:1.2;margin:0 0 12px;font-weight:800}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft);margin-bottom:6px}
+.leg i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+#chart{position:relative}
+svg{display:block;width:100%;height:clamp(340px,56vh,560px);touch-action:pan-y;cursor:crosshair;user-select:none}
+svg:focus-visible{outline:2px solid var(--f);outline-offset:4px}
+#zoom{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
+#zoom button{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);border-radius:8px;cursor:pointer}
+#zoom button[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+#zoom button:focus-visible{outline:2px solid var(--f);outline-offset:2px}
+#zoom .sep{width:8px}
+.hint{font-size:13px;color:var(--soft);margin:6px 0 0}
+svg text{font:13px "Libre Franklin",system-ui,sans-serif;fill:var(--soft)}
+#tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--grid);box-shadow:0 4px 16px rgba(0,0,0,.15);padding:8px 10px;font-size:14px;line-height:1.4;border-radius:6px;display:none;white-space:nowrap}
+.note{font-size:14px;color:var(--soft);max-width:80ch}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--grid);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--soft)}
+.scroll{overflow-x:auto}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:28px}
+ul{padding-left:20px}li{margin:4px 0}
+.over{color:var(--crit);font-weight:600}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="w">
+ <h1>__TITULAR__</h1>
+ <p id="sub"></p>
+ <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main class="w">
+<section>
+ <h2>Alturas observadas y pronóstico a 14 días</h2>
+ <div id="zoom" role="toolbar" aria-label="Zoom del gráfico">
+  <button data-v="pron" aria-pressed="true">Pronóstico</button><button data-v="mes">Último mes</button><button data-v="todo">Todo</button>
+  <span class="sep"></span>
+  <button data-p="-0.25" aria-label="Mover a días anteriores">◀</button><button data-z="0.6" aria-label="Acercar">+</button><button data-z="1.6" aria-label="Alejar">−</button><button data-p="0.25" aria-label="Mover a días siguientes">▶</button>
+ </div>
+ <div class="leg" id="leg"></div>
+ <div id="chart"><svg id="svg" tabindex="0" role="img" aria-label="Gráfico de alturas observadas y pronosticadas. Flechas para moverse, más y menos para acercar o alejar."></svg><div id="tip"></div></div>
+ <p class="hint">Arrastrá sobre el gráfico para ampliar un tramo; doble clic vuelve al pronóstico. Con el gráfico seleccionado, las flechas mueven y + / − acercan o alejan.</p>
+ <p class="note">Cada puerto se mide en su propia escala (cero distinto), así que las curvas muestran tendencias y no cotas comparables. Las líneas de alerta, evacuación y de la crecida de 1983 (10,73 m, la mayor registrada) son de Puerto Formosa. La banda azul es el rango probable (80 %): sale de los errores del pronóstico en los 60 casos del pasado más parecidos a hoy (desfase con el equilibrio y subida de 3 días), ensanchada porque esta crecida va más allá de lo registrado (hasta el doble), y cubre siempre al modelo propio, al propio con Pilcomayo y Corrientes del INA y al INA. El pronóstico del INA se desplaza para que arranque en la lectura de hoy.</p>
+</section>
+
+<section>
+ <h2>Día por día</h2>
+ <div class="scroll"><table id="tabla"></table></div>
+</section>
+
+<section class="cols">
+ <div>
+  <h2>Cómo se calcula</h2>
+  <ul id="metodo"></ul>
+ </div>
+ <div>
+  <h2>Qué tan bien acierta</h2>
+  <p class="note">Validación cruzada por años 2006–2025: el modelo se entrena sin un año (con todos los demás desde 1988) y pronostica ese año. Error típico (RMSE, en cm) en aguas altas, frente a suponer que el río queda igual.</p>
+  <div class="scroll"><table id="valid"></table></div>
+  <h2 style="margin-top:22px">Límites</h2>
+  <ul id="limites"></ul>
+ </div>
+</section>
+</main>
+
+<script id="datos" type="application/json">__DATOS__</script>
+<script>
+{
+const S = JSON.parse(document.getElementById('datos').textContent);
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const m = v => v == null ? '–' : v.toFixed(2).replace('.', ',');
+const MES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
+const fd = s => { const [y, mo, d] = s.split('-').map(Number); return d + ' ' + MES[mo - 1]; };
+const toD = s => { const [y, mo, d] = s.split('-').map(Number); return new Date(y, mo - 1, d); };
+
+const A = S.actual, X = S.cruces, pr = S.pronostico, ult = pr[pr.length - 1];
+$('sub').textContent = `Último dato de Prefectura: ${fd(S.ultimo_dato)}. Combina un modelo propio (Puerto Pilcomayo aguas arriba, Corrientes por el remanso del Paraná y lluvias en la cuenca) con el pronóstico oficial del INA. Actualizado ${S.generado.replace('T', ' ')}.`;
+const k = [
+  [m(A.F) + ' m', 'Formosa hoy (alerta 7,80 · evacuación 8,30)', A.F >= 7.8],
+  [m(X.pico_central) + ' m', 'Máximo previsto en 14 días, al ' + fd(X.fecha_pico_central), X.pico_central >= 8.3],
+  [X.evacuacion_central ? fd(X.evacuacion_central) : 'No en 14 días', 'Cruce de la evacuación (rango ' + (X.evacuacion_p90 ? fd(X.evacuacion_p90) : '–') + ' a ' + (X.evacuacion_p10 ? fd(X.evacuacion_p10) : 'más tarde') + ')', !!X.evacuacion_central],
+  [m(A.P) + ' m', 'Pilcomayo hoy (su evacuación: 6,00)', A.P >= 6],
+  [m(A.C) + ' m', 'Corrientes hoy (su evacuación: 7,00)', A.C >= 7],
+];
+$('kpis').innerHTML = k.map(([v, t, h]) => `<div class="kpi${h ? ' hot' : ''}"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('');
+
+const SER = [
+  ['Formosa observado', '--f', 'solid'], ['Formosa pronóstico combinado', '--f', 'dashed'], ['Modelo propio', '--f', 'dotted'], ['Pilcomayo', '--p', 'solid'],
+  ['Corrientes', '--c', 'solid'], ['INA (ajustado a hoy)', '--ina', 'dotted']];
+$('leg').innerHTML = SER.map(([n, c, st]) => `<span><i style="border-top-style:${st};border-color:var(${c})"></i>${n}</span>`).join('');
+
+const obs = S.observado.map(o => ({ d: toD(o.fecha), ...o }));
+const pf = [{ d: toD(S.ultimo_dato), central: A.F, p10: A.F, p90: A.F }, ...pr.map(p => ({ d: toD(p.fecha), ...p }))];
+const ina = [{ d: toD(S.ultimo_dato), v: A.F }, ...pr.filter(p => p.ina != null).map(p => ({ d: toD(p.fecha), v: p.ina }))];
+const prop = [{ d: toD(S.ultimo_dato), v: A.F }, ...pr.map(p => ({ d: toD(p.fecha), v: p.propio }))];
+const svg = $('svg'), tip = $('tip');
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const DIA = 864e5, HOY = toD(S.ultimo_dato).getTime(), FIN = pf[pf.length - 1].d.getTime(), INI = obs[0].d.getTime();
+const R1983 = 10.73;
+const VISTAS = { pron: [HOY - 7 * DIA, FIN], mes: [HOY - 30 * DIA, FIN], todo: [INI, FIN] };
+let vista = VISTAS.pron.slice(), sel = null, GEO = null;
+const iso = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+function fijar(t0, t1) {
+  const min = 5 * DIA;
+  if (t1 - t0 < min) { const c = (t0 + t1) / 2; t0 = c - min / 2; t1 = c + min / 2; }
+  const span = Math.min(t1 - t0, FIN - INI);
+  t0 = Math.max(INI, Math.min(t0, FIN - span)); t1 = t0 + span;
+  vista = [Math.round(t0 / DIA) * DIA, Math.round(t1 / DIA) * DIA];
+  document.querySelectorAll('#zoom [data-v]').forEach(b => b.setAttribute('aria-pressed', String(VISTAS[b.dataset.v][0] === vista[0] && VISTAS[b.dataset.v][1] === vista[1])));
+  draw();
+}
+
+function draw() {
+  const W = svg.clientWidth, H = svg.clientHeight, L = W < 560 ? 46 : 50, R = W < 560 ? 52 : 92, T = 14, B = 34;
+  const [t0, t1] = vista, dias = (t1 - t0) / DIA, pxDia = (W - L - R) / dias;
+  const enV = d => d.getTime() >= t0 - DIA && d.getTime() <= t1 + DIA;
+  const vals = [...obs.filter(o => enV(o.d)).flatMap(o => [o.F, o.P, o.C]), ...pf.filter(p => enV(p.d)).flatMap(p => [p.p90, p.p10]),
+    ...ina.filter(i => enV(i.d)).map(i => i.v), 8.3, R1983].filter(v => v != null);
+  const lo = Math.min(...vals), hi = Math.max(...vals), sp = hi - lo;
+  const paso = sp <= 2.5 ? 0.25 : sp <= 5 ? 0.5 : 1;
+  const y0 = Math.floor((lo - paso * 0.6) / paso) * paso, y1 = Math.ceil((hi + paso * 0.4) / paso) * paso;
+  const x = d => L + ((d.getTime ? d.getTime() : d) - t0) / (t1 - t0) * (W - L - R), y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
+  GEO = { L, R, W, t0, t1 };
+  const path = (arr, fy) => arr.filter(a => fy(a) != null).map((a, i) => (i ? 'L' : 'M') + x(a.d).toFixed(1) + ',' + y(fy(a)).toFixed(1)).join('');
+  let h = `<defs><clipPath id="cp"><rect x="${L}" y="0" width="${W - L - R}" height="${H - B}"/></clipPath></defs>`;
+  for (let v = y0; v <= y1 + 1e-9; v += paso) h += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css('--grid')}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${paso < 1 ? m(v) : v}</text>`;
+  // eje de fechas: diario si entra, si no semanal o quincenal
+  const cada = pxDia >= 38 ? 1 : pxDia >= 19 ? 2 : dias <= 70 ? 7 : 14;
+  for (let t = t0; t <= t1; t += DIA) {
+    const d = new Date(t), k = Math.round((t - HOY) / DIA);
+    if (cada <= 2 && k % cada) continue;
+    if (cada > 2 && d.getDate() % cada !== 1) continue;
+    if (cada <= 2) h += `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}" stroke="${css('--grid')}" opacity=".6"/>`;
+    h += `<text x="${x(t)}" y="${H - 12}" text-anchor="middle" style="${t === HOY ? 'font-weight:600;fill:' + css('--ink') : ''}">${d.getDate()}${cada <= 2 && d.getDate() !== 1 && t !== t0 ? '' : ' ' + MES[d.getMonth()]}</text>`;
+  }
+  [[7.8, 'Alerta 7,80 m', '--warn', ''], [8.3, 'Evacuación 8,30 m', '--crit', ''], [R1983, 'Crecida de 1983: 10,73 m', '--ink', '6 4']].forEach(([v, n, c, da]) => {
+    if (v < y0 || v > y1) return;
+    h += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css(c)}" stroke-width="1.5" ${da ? `stroke-dasharray="${da}"` : ''}/><text x="${L + 6}" y="${y(v) - 5}" style="fill:${css(c)};font-weight:600">${n}</text>`;
+  });
+  if (HOY >= t0 && HOY <= t1) h += `<line x1="${x(HOY)}" x2="${x(HOY)}" y1="${T}" y2="${H - B}" stroke="${css('--soft')}" stroke-dasharray="2 3"/><text x="${x(HOY) + 4}" y="${H - B - 6}">hoy</text>`;
+  h += '<g clip-path="url(#cp)">';
+  const band = pf.map(p => `${x(p.d)},${y(p.p90)}`).join(' ') + ' ' + pf.slice().reverse().map(p => `${x(p.d)},${y(p.p10)}`).join(' ');
+  h += `<polygon points="${band}" fill="${css('--f')}" opacity=".16"/>`;
+  const ln = (d, c, w, dash) => `<path d="${d}" fill="none" stroke="${css(c)}" stroke-width="${w}" stroke-linejoin="round" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
+  h += ln(path(obs, o => o.C), '--c', 2) + ln(path(obs, o => o.P), '--p', 2);
+  h += ln(path(ina, i => i.v), '--ina', 2, '2 4') + ln(path(prop, i => i.v), '--f', 1.2, '2 3');
+  h += ln(path(obs, o => o.F), '--f', 2.5) + ln(path(pf, p => p.central), '--f', 2.5, '7 5');
+  h += '</g>';
+  // puntos y valores día por día cuando la vista es corta (solo días dentro de la vista)
+  const dentro = d => d.getTime() >= t0 && d.getTime() <= t1;
+  const conValores = pxDia >= 30;
+  if (pxDia >= 10) {
+    const bg = css('--bg'), f = css('--f');
+    obs.filter(o => dentro(o.d) && o.F != null).forEach(o => h += `<circle cx="${x(o.d)}" cy="${y(o.F)}" r="3.5" fill="${f}" stroke="${bg}" stroke-width="1.5"/>`);
+    pf.slice(1).filter(p => dentro(p.d)).forEach(p => h += `<circle cx="${x(p.d)}" cy="${y(p.central)}" r="4" fill="${bg}" stroke="${f}" stroke-width="2"/>`);
+    if (conValores) {
+      const lab = (d, v, dy) => `<text x="${x(d)}" y="${y(v) + dy}" text-anchor="middle" style="font-size:12px;font-weight:600;fill:${css('--ink')};paint-order:stroke;stroke:${bg};stroke-width:3px">${m(v)}</text>`;
+      obs.filter(o => dentro(o.d) && o.F != null).forEach(o => h += lab(o.d, o.F, 17));
+      pf.slice(1).filter(p => dentro(p.d)).forEach(p => h += lab(p.d, p.central, -10));
+    }
+  }
+  const pe = pf[pf.length - 1];
+  if (FIN <= t1 && !conValores) h += `<text x="${x(pe.d) + 8}" y="${y(pe.central) + 4}" style="fill:${css('--f')};font-weight:600">${m(pe.central)} m</text>`;
+  h += `<line id="cx" y1="${T}" y2="${H - B}" stroke="${css('--soft')}" opacity="0"/><rect id="sel" y="${T}" height="${H - T - B}" fill="${css('--f')}" opacity="0"/>`;
+  svg.innerHTML = h;
+}
+
+const tAt = px => GEO.t0 + (px - GEO.L) / (GEO.W - GEO.L - GEO.R) * (GEO.t1 - GEO.t0);
+const pxOf = e => e.clientX - svg.getBoundingClientRect().left;
+function tooltip(px) {
+  const t = Math.round(tAt(px) / DIA) * DIA, k = iso(t);
+  const o = S.observado.find(o => o.fecha === k), p = pr.find(p => p.fecha === k);
+  if (!o && !p) { tip.style.display = 'none'; return; }
+  const rows = [];
+  if (o) rows.push(['Formosa', o.F, '--f'], ['Pilcomayo', o.P, '--p'], ['Corrientes', o.C, '--c']);
+  if (p) rows.push(['Combinado', p.central, '--f'], ['Rango 80 %', null, null, m(p.p10) + ' – ' + m(p.p90)], ['Propio', p.propio, '--f']);
+  if (p && p.con_ina != null) rows.push(['Propio + trayectoria INA', p.con_ina, '--f']);
+  if (p && p.ina != null) rows.push(['INA', p.ina, '--ina']);
+  tip.innerHTML = `<b>${fd(k)}</b><br>` + rows.map(([n, v, c, tx]) => `<span style="color:${c ? css(c) : 'inherit'}">●</span> ${n}: ${tx || m(v) + ' m'}`).join('<br>');
+  tip.style.display = 'block';
+  const cx = svg.querySelector('#cx'), X = GEO.L + (t - GEO.t0) / (GEO.t1 - GEO.t0) * (GEO.W - GEO.L - GEO.R);
+  cx.setAttribute('x1', X); cx.setAttribute('x2', X); cx.setAttribute('opacity', .6);
+  tip.style.left = Math.max(0, Math.min(px + 14, GEO.W - tip.offsetWidth - 4)) + 'px'; tip.style.top = '10px';
+}
+svg.addEventListener('pointerdown', e => { sel = pxOf(e); svg.setPointerCapture(e.pointerId); });
+svg.addEventListener('pointermove', e => {
+  const px = pxOf(e);
+  if (sel != null && Math.abs(px - sel) > 6) {
+    const r = svg.querySelector('#sel'); r.setAttribute('x', Math.min(sel, px)); r.setAttribute('width', Math.abs(px - sel)); r.setAttribute('opacity', .12);
+    tip.style.display = 'none'; return;
+  }
+  tooltip(px);
+});
+svg.addEventListener('pointerup', e => {
+  const px = pxOf(e);
+  if (sel != null && Math.abs(px - sel) > 12) fijar(tAt(Math.min(sel, px)), tAt(Math.max(sel, px)));
+  else tooltip(px);
+  sel = null;
+});
+svg.addEventListener('pointerleave', () => { if (sel == null) { tip.style.display = 'none'; svg.querySelector('#cx')?.setAttribute('opacity', 0); } });
+svg.addEventListener('dblclick', () => fijar(...VISTAS.pron));
+$('zoom').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const [t0, t1] = vista, sp = t1 - t0, c = (t0 + t1) / 2;
+  if (b.dataset.v) fijar(...VISTAS[b.dataset.v]);
+  else if (b.dataset.z) fijar(c - sp * b.dataset.z / 2, c + sp * b.dataset.z / 2);
+  else if (b.dataset.p) fijar(t0 + sp * b.dataset.p, t1 + sp * b.dataset.p);
+});
+svg.addEventListener('keydown', e => {
+  const sp = vista[1] - vista[0], c = (vista[0] + vista[1]) / 2, a = { ArrowLeft: -0.25, ArrowRight: 0.25 }[e.key], z = { '+': 0.6, '=': 0.6, '-': 1.6 }[e.key];
+  if (a) { fijar(vista[0] + sp * a, vista[1] + sp * a); e.preventDefault(); }
+  if (z) { fijar(c - sp * z / 2, c + sp * z / 2); e.preventDefault(); }
+});
+const ro = new ResizeObserver(draw); ro.observe(svg);
+fijar(...VISTAS.pron);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+$('tabla').innerHTML = '<thead><tr><th>Fecha</th><th>Combinado (m)</th><th>Rango 80 %</th><th>Propio</th><th>Propio + trayectoria INA</th><th>INA</th></tr></thead><tbody>' +
+  pr.map(p => `<tr><td>${fd(p.fecha)}</td><td class="${p.central >= 8.3 ? 'over' : ''}">${m(p.central)}</td><td>${m(p.p10)} – ${m(p.p90)}</td><td>${m(p.propio)}</td><td>${m(p.con_ina)}</td><td>${m(p.ina)}</td></tr>`).join('') + '</tbody>';
+
+const E = S.equilibrio, G = S.lluvia_gfs_mm, R7 = S.lluvia_ult7_mm;
+$('metodo').innerHTML = [
+  `<b>Equilibrio Pilcomayo–Corrientes.</b> Con el río estable, Formosa ≈ ${m(E.a)} + ${m(E.b)}·Pilcomayo + ${m(E.c)}·Corrientes (ajustado en ${E.n_dias} días estables, error ±${Math.round(E.rmse * 100)} cm). Hoy ese equilibrio da <b>${m(E.F_eq_hoy)} m</b>: Formosa está ${m(E.F_eq_hoy - A.F)} m por debajo y tiende a cerrar esa diferencia.`,
+  `<b>La onda que viene.</b> Tendencias de 1, 3 y 7 días en Pilcomayo, Formosa y Corrientes, y su aceleración.`,
+  `<b>Lluvias.</b> Acumuladas de 3 a 30 días en seis zonas (NASA POWER). Últimos 7 días: Formosa y bajo Pilcomayo ${Math.round(R7.local)} mm, Asunción–Jejuí ${Math.round(R7.cercano)} mm, Concepción–Apa ${Math.round(R7.medio)} mm, Pantanal ${Math.round(R7.alto)} mm.`,
+  `<b>Lluvia pronosticada</b> (${(S.fuente_lluvia_futura && S.fuente_lluvia_futura.fuente) || 'GFS por cuenca, INA'}): próximos 7 días ${Math.round(G.rf7_local)} mm en la margen formoseña y ${Math.round(G.rf7_cercano)} mm en el Paraguay oriental cercano.`,
+  `<b>Dos modelos promediados</b> (regresión lineal y gradient boosting), uno por cada día de horizonte, entrenados con 1988–2026 y con más peso en aguas altas.`,
+  `<b>Historia desde 1988.</b> El INA tiene la serie diaria de Formosa desde 2006. Para 1988–2005 se usa la escala de Puerto Alberdi, enfrente (Paraguay), que da la misma altura que Formosa con 3 cm de diferencia; se dejan afuera dos tramos dudosos (julio de 1996 y noviembre de 2000 a 2005). Con esos años, que incluyen las crecidas de 1992 y 1998, el error en aguas altas bajó de 11 a 10 cm a 7 días y de 23 a 21 cm a 14 días. La banda se sigue armando solo con los errores de 2006–2025: con los de 1988–2005 salía más angosta, pero en las crecidas más parecidas a esta se quedaba corta del lado alto.`,
+  `<b>Trayectoria del INA.</b> Una segunda versión del modelo usa además dónde estarán Pilcomayo y Corrientes según el INA (hasta ${fd(S.ina_P.length ? S.ina_P[S.ina_P.length - 1].fecha : S.ultimo_dato)}). Con trayectorias exactas baja el error a 7 días en crecidas rápidas de 17 a 10 cm; con errores de ±5 cm por día ya no mejora, así que su peso depende de cuánto acierte el INA.`,
+  `<b>Combinado.</b> Promedia el modelo propio, el propio con la trayectoria del INA y el INA directo (ajustado a la lectura de hoy), con pesos según el error verificado de cada uno en cada plazo. Con pocos casos verificados (hoy ${S.n_verificados}) los pesos son casi iguales; se ajustan solos a medida que se acumula historial. Pesos de hoy a 3 días: ${esc(Object.entries((pr[2] || pr[0]).pesos).map(([k, v]) => k.replace('_', ' ') + ' ' + Math.round(v * 100) + ' %').join(', '))}.`
+].map(t => `<li>${t}</li>`).join('');
+
+$('valid').innerHTML = '<thead><tr><th>Horizonte</th><th>Modelo</th><th>Sin cambio</th></tr></thead><tbody>' +
+  S.validacion.map(v => `<tr><td>${v.k} día${v.k > 1 ? 's' : ''}</td><td>${Math.round(v.alta_modelo * 100)} cm</td><td>${Math.round(v.alta_persist * 100)} cm</td></tr>`).join('') + '</tbody>';
+
+$('limites').innerHTML = [
+  `Esta crecida va más allá de todo lo registrado en los datos desde 1988 (Formosa nunca estuvo tan por debajo del nivel que marcan Pilcomayo y Corrientes): el modelo extrapola, y en los 6 episodios parecidos de 2006–2025 erró unos 34 cm a 7 días y 52 cm a 14 días. La banda lo tiene en cuenta.`,
+  `La altura de hoy, cuando sale de la lectura de Prefectura (antes de que la cargue el INA), se pasa a la escala del INA: en Formosa la serie del INA da unos 5 a 9 cm más que la lectura de Prefectura de la misma hora, y en Pilcomayo y Corrientes unos 5 a 8 cm menos.`,
+  `El INA pronostica solo hasta ${fd(S.ina_P.length ? S.ina_P[S.ina_P.length - 1].fecha : S.ultimo_dato)}; después el combinado sigue al modelo propio con la misma diferencia que tenía ese último día.`,
+  `La lluvia futura es el promedio de los modelos GFS y ECMWF (Open-Meteo), actualizados en cada corrida; en los primeros 3 días se suma el WRF de 4 km del Servicio Meteorológico Nacional, que ve mejor las tormentas locales. Todos se equivocan bastante en la ubicación de las tormentas. La lluvia de hoy, que todavía no está medida, también sale de ese pronóstico.`,
+  `NASA POWER publica la lluvia con 2 a 4 días de atraso; esos días se completan con la lluvia medida por cuenca del INA (pluviómetros, o CPC si faltan), llevada a la escala de NASA POWER${S.lluvia_completada_ina && Object.keys(S.lluvia_completada_ina).length ? ` (esta corrida: ${Object.entries(S.lluvia_completada_ina).map(([g,v]) => `${g} ${v.dias} días, ${String(v.mm).replace('.',',')} mm`).join('; ')})` : ''}. Lo que todavía falta (el día de hoy, el Pantanal) va como 0.`,
+  `Es una herramienta de seguimiento, no un aviso oficial: las decisiones se toman con los partes del INA, Prefectura y Defensa Civil.`
+].map(t => `<li>${esc(t)}</li>`).join('');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+{
+ "nota": "Alturas de referencia en la escala del hidrómetro del Puerto Formosa (m). Solo se muestran en la página de la familia: no entran en el modelo ni en el pronóstico. Criterio: solo alturas con fuente confiable y sin mucha dispersión entre fuentes; un dato dudoso se saca en vez de mostrarlo con advertencias (por eso se sacaron el aeropuerto, el agua potable, la Ruta 11 y los desagües en dic 2026). La defensa, con cifras oficiales distintas, va con la más baja (11,70 m) por prudencia. tipo: historico (medido), oficial (dicho por un organismo), referencia (dicho por la empresa o el organismo, sin ser un umbral), estimado (cálculo propio), sin_dato. visible: si aparece en el gráfico (desde dic 2026 se muestran siempre todas; sin interruptores). incertidumbre: ± en metros (con ± de más de medio metro no se calcula probabilidad).",
+ "referencias": [
+  {
+   "id": "c83",
+   "nombre": "Crecida de 1983",
+   "corto": "Crecida 1983",
+   "altura": 10.73,
+   "tipo": "historico",
+   "visible": true,
+   "color": "#5c5c5c",
+   "texto": "La mayor crecida registrada en Formosa (1983).",
+   "fuentes": [
+    {
+     "texto": "Infocampo (ministro de Gobierno de Formosa)",
+     "url": "https://www.infocampo.com.ar/?p=308533"
+    },
+    {
+     "texto": "Estudio de la UNC (revista Síntesis)",
+     "url": "https://revistas.psi.unc.edu.ar/index.php/sintesis/article/download/12225/12554/32312"
+    }
+   ]
+  },
+  {
+   "id": "defensa",
+   "nombre": "Defensa de la ciudad",
+   "corto": "Defensa",
+   "altura": 11.7,
+   "tipo": "oficial",
+   "visible": true,
+   "color": "#1f5f9e",
+   "texto": "Coronamiento del anillo de defensas que protege la ciudad: 11,70 m en el hidrómetro del puerto (59 m sobre el nivel del mar), según el Gobierno de Formosa. En 2026 se habla de \"cota 12\": acá va el valor oficial más bajo, por prudencia.",
+   "fuentes": [
+    {
+     "texto": "Gobierno de Formosa (11,70 m)",
+     "url": "https://formosa.gob.ar/noticia/19246/39/el_anillo_de_defensas_de_la_ciudad_a_lo_largo_de_sus_15_kilometros_fue_fortalecido"
+    },
+    {
+     "texto": "AM990 (cota 12)",
+     "url": "https://am990formosa.com/sistema-de-defensas-a-cota-12-metros-protegen-a-casi-300-mil-formosenos/"
+    },
+    {
+     "texto": "Siempre Formosa (2026)",
+     "url": "https://www.siempreformosa.com/2026/08/funcion-protocolos-establecidos-y.html"
+    }
+   ]
+  }
+ ]
+}

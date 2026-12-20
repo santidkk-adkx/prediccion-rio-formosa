@@ -1,0 +1,416 @@
+"""Descarga de datos: alturas (INA/Prefectura), lluvia histórica (NASA POWER)
+y lluvia pronosticada por cuenca (INA, GFS).
+
+Uso: python3 datos.py            -> actualiza todo en ./data
+"""
+import json
+import time
+import urllib.request
+from datetime import date, timedelta
+from pathlib import Path
+
+DATA = Path(__file__).parent / "data"
+INA = "https://alerta.ina.gob.ar/a5"
+
+# Estaciones de Prefectura en la base del INA (series de altura, var_id 2)
+ESTACIONES = {57: "Puerto Formosa", 55: "Puerto Pilcomayo", 19: "Corrientes"}
+
+# Puntos de lluvia (NASA POWER, PRECTOTCORR): local, aguas arriba cercano y alto Paraguay
+PUNTOS_LLUVIA = {
+    "formosa": (-26.18, -58.18),
+    "pilcomayo_bajo": (-25.10, -58.70),
+    "asuncion": (-25.30, -57.60),
+    "jejui": (-24.30, -56.60),
+    "concepcion": (-23.30, -57.10),
+    "apa": (-22.20, -56.60),
+    "pantanal": (-19.60, -57.50),
+}
+
+# Lluvia pronosticada GFS por cuenca en el INA (series areales, fuente 5 = gfs_diario)
+GFS_AREAL = {
+    "margen_der_pilcomayo_bermejo": 1812,
+    "chaco_concepcion_asuncion": 1868,
+    "jejui": 1952,
+    "manduvira_piribebuy": 1966,
+    "ypane": 1938,
+    "aquidaban": 1924,
+    "apa": 1910,
+}
+
+# Lluvia observada por cuenca en el INA (mismas cuencas): pluviómetros ("campo", id GFS + 2)
+# y CPC (id GFS − 3). Solo cubre los últimos ~3 meses: se usa para completar los días que
+# NASA POWER todavía no publicó (2-3 días de atraso).
+INA_LLUVIA_OBS = {n: {"campo": sid + 2, "cpc": sid - 3} for n, sid in GFS_AREAL.items()}
+
+
+def get(url, tries=4):
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "pronostico-rio/1.0", "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=180) as r:
+                return json.load(r)
+        except Exception as e:  # red inestable: reintento con espera
+            if i == tries - 1:
+                raise
+            time.sleep(5 * (i + 1))
+
+
+def alturas():
+    hoy = (date.today() + timedelta(days=1)).isoformat()
+    for sid in ESTACIONES:
+        d = get(f"{INA}/obs/puntual/observaciones?series_id={sid}&tipo=puntual"
+                f"&timestart=2006-01-01&timeend={hoy}&format=json")
+        (DATA / f"obs_{sid}.json").write_text(json.dumps(d))
+        print(f"alturas {ESTACIONES[sid]}: {len(d)} datos, último {d[-1]['timestart'][:10]} = {d[-1]['valor']}")
+
+
+# Pronósticos oficiales del INA: (calibrado, serie) para Formosa, Pilcomayo y Corrientes
+INA_PRONOS = {"F": (312, 3127), "P": (312, 1525), "C": (289, 1540)}
+ARCHIVO_INA = Path(__file__).parent / "salida" / "ina_archivo"
+
+
+def pronostico_ina():
+    """Baja la última corrida del INA para las tres escalas y la archiva.
+
+    El INA solo publica la última corrida, así que guardamos cada una en
+    salida/ina_archivo/<variable>_<fecha de emisión>.json para poder medir su acierto.
+    """
+    ARCHIVO_INA.mkdir(parents=True, exist_ok=True)
+    for var, (cal, sid) in INA_PRONOS.items():
+        d = get(f"{INA}/sim/calibrados/{cal}/corridas/last?series_id={sid}&includeProno=true&format=json")
+        (DATA / f"ina_pronostico_{var}.json").write_text(json.dumps(d))
+        emit = d.get("forecast_date", "")[:13].replace(":", "")
+        filas = [{"t": x["timestart"], "q": x.get("qualifier"), "v": round(x["valor"], 3)}
+                 for x in d["series"][0]["pronosticos"]]
+        (ARCHIVO_INA / f"{var}_{emit}.json").write_text(
+            json.dumps({"var": var, "emitido": d.get("forecast_date"), "pronosticos": filas}))
+        print(f"pronóstico INA {var} emitido {d.get('forecast_date')}, {len(filas)} valores")
+    # compatibilidad con la versión anterior
+    (DATA / "ina_pronostico_formosa.json").write_text((DATA / "ina_pronostico_F.json").read_text())
+
+
+# Respaldo: lectura más reciente de Prefectura vía rioalert.com.ar, que la publica a primera hora;
+# el INA la carga recién a media mañana. La serie del INA y las lecturas de Prefectura no están en
+# la misma escala (en Formosa el valor diario del INA da 7-9 cm más que la lectura de las 12 h; en
+# Pilcomayo, 4-8 cm menos): modelo._altura las pasa a la escala del INA antes de usarlas.
+RIOALERT_IDS = {57: "formosa_paraguay", 55: "pilcomayo_paraguay", 19: "corrientes"}
+ARCHIVO_LECTURAS = Path(__file__).parent / "salida" / "lecturas_prefectura.csv"
+
+
+def alturas_respaldo():
+    try:
+        d = get("https://rioalert.com.ar/api/v1/localidades")["datos"]
+    except Exception as e:
+        print("rioalert no respondió:", e)
+        return
+    estados = {x["localidad"]["id"]: x.get("estado") or {} for x in d}
+    out = {}
+    for sid, rid in RIOALERT_IDS.items():
+        e = estados.get(rid, {})
+        u = e.get("ultima")
+        if u and u.get("valor") is not None and u.get("fuenteId") == "pna":
+            # variación respecto de 24, 48 y 72 h antes: da la lectura de la misma hora de los
+            # días anteriores, para medir la diferencia de escala con el INA
+            out[str(sid)] = {"medidoEn": u["medidoEn"], "valor": u["valor"],
+                             "variacion": e.get("variacionM") or {}}
+    (DATA / "respaldo_pna.json").write_text(json.dumps(out))
+    # archivo de lecturas (una fila por lectura nueva), para estimar la diferencia de escala
+    import csv
+    ARCHIVO_LECTURAS.parent.mkdir(parents=True, exist_ok=True)
+    vistas = set()
+    if ARCHIVO_LECTURAS.exists():
+        with open(ARCHIVO_LECTURAS) as f:
+            vistas = {(r["serie"], r["medido_en"]) for r in csv.DictReader(f)}
+    nuevo = not ARCHIVO_LECTURAS.exists()
+    with open(ARCHIVO_LECTURAS, "a", newline="") as f:
+        w = csv.writer(f)
+        if nuevo:
+            w.writerow(["serie", "estacion", "medido_en", "valor", "var_24h", "var_48h", "var_72h"])
+        for k, v in out.items():
+            if (k, v["medidoEn"]) not in vistas:
+                va = v["variacion"]
+                w.writerow([k, ESTACIONES[int(k)], v["medidoEn"], v["valor"],
+                            va.get("h24"), va.get("h48"), va.get("h72")])
+    print("respaldo Prefectura (rioalert):", {ESTACIONES[int(k)]: (v["medidoEn"][:16], v["valor"]) for k, v in out.items()})
+
+
+def lluvia_historica():
+    fin = (date.today() - timedelta(days=1)).strftime("%Y%m%d")
+    for nombre, (lat, lon) in PUNTOS_LLUVIA.items():
+        d = get("https://power.larc.nasa.gov/api/temporal/daily/point?parameters=PRECTOTCORR"
+                f"&community=AG&latitude={lat}&longitude={lon}&start=20060101&end={fin}&format=JSON")
+        (DATA / f"rain_{nombre}.json").write_text(json.dumps(d))
+        print("lluvia", nombre, "ok")
+
+
+def lluvia_pronostico():
+    hoy = date.today()
+    out = {}
+    for nombre, sid in GFS_AREAL.items():
+        try:
+            d = get(f"{INA}/obs/areal/observaciones?series_id={sid}"
+                    f"&timestart={(hoy - timedelta(days=3)).isoformat()}"
+                    f"&timeend={(hoy + timedelta(days=15)).isoformat()}&format=json")
+            out[nombre] = [(x["timestart"][:10], x["valor"], (x.get("timeupdate") or "")[:16]) for x in d]
+        except Exception as e:
+            out[nombre] = []
+            print("sin GFS para", nombre, e)
+    (DATA / "gfs_areal.json").write_text(json.dumps(out))
+    print("GFS por cuenca:", {k: round(sum(x[1] for x in s if x[0] >= hoy.isoformat()), 1) for k, s in out.items()})
+
+
+def lluvia_ina_reciente(dias=150):
+    hoy = date.today()
+    out = {}
+    for nombre, fuentes in INA_LLUVIA_OBS.items():
+        out[nombre] = {}
+        for f, sid in fuentes.items():
+            try:
+                d = get(f"{INA}/obs/areal/observaciones?series_id={sid}"
+                        f"&timestart={(hoy - timedelta(days=dias)).isoformat()}"
+                        f"&timeend={(hoy + timedelta(days=1)).isoformat()}&format=json")
+                out[nombre][f] = sorted((x["timestart"][:10], x["valor"]) for x in d)
+            except Exception as e:
+                out[nombre][f] = []
+                print("sin lluvia INA", f, nombre, e)
+    (DATA / "lluvia_ina.json").write_text(json.dumps(out))
+    print("lluvia INA, último día por fuente:",
+          {f: max((v[f][-1][0] for v in out.values() if v[f]), default=None) for f in ("campo", "cpc")})
+
+
+ARCHIVO_LLUVIA = Path(__file__).parent / "salida" / "lluvia_pronostico_archivo"
+OPEN_METEO_MODELOS = ["gfs_seamless", "ecmwf_ifs025"]
+
+
+def archivar_lluvia_pronostico():
+    """Guarda el pronóstico de lluvia de cada corrida, para medir más adelante cuánto le erra
+    en cada cuenca y calibrar cuánto peso darle en el modelo:
+    - el GFS por cuenca del INA (el que usa hoy el modelo; data/gfs_areal.json), y
+    - GFS y ECMWF actualizados de Open-Meteo en los 7 puntos de lluvia, a 16 días (más los 3
+      días previos). Esta copia también queda en data/openmeteo_lluvia.json: el modelo usa el
+      promedio de los dos como lluvia futura y para completar los días todavía sin medir."""
+    from datetime import datetime, timezone
+    ahora = datetime.now(timezone.utc) - timedelta(hours=3)
+    sello = ahora.strftime("%Y-%m-%d_%Hh")
+    ARCHIVO_LLUVIA.mkdir(parents=True, exist_ok=True)
+    gfs = DATA / "gfs_areal.json"
+    if gfs.exists():
+        (ARCHIVO_LLUVIA / f"{sello}_ina_gfs.json").write_text(gfs.read_text())
+    nombres = list(PUNTOS_LLUVIA)
+    lat = ",".join(str(PUNTOS_LLUVIA[n][0]) for n in nombres)
+    lon = ",".join(str(PUNTOS_LLUVIA[n][1]) for n in nombres)
+    try:
+        d = get("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
+                + "&daily=precipitation_sum&forecast_days=16&past_days=3"
+                + "&timezone=America%2FArgentina%2FBuenos_Aires"
+                + "&models=" + ",".join(OPEN_METEO_MODELOS), tries=2)
+        d = d if isinstance(d, list) else [d]
+        out = {"emitido": ahora.strftime("%Y-%m-%dT%H:%M-03:00"), "puntos": {}}
+        for n, x in zip(nombres, d):
+            dd = x["daily"]
+            out["puntos"][n] = {"fecha": dd["time"],
+                                **{m: dd.get(f"precipitation_sum_{m}") for m in OPEN_METEO_MODELOS}}
+        (ARCHIVO_LLUVIA / f"{sello}_openmeteo.json").write_text(json.dumps(out))
+        (DATA / "openmeteo_lluvia.json").write_text(json.dumps(out))  # lo usa el modelo
+        hoy = ahora.strftime("%Y-%m-%d")
+        tot = {m: round(sum(sum(v for f, v in zip(out["puntos"][n]["fecha"], out["puntos"][n][m])
+                                if v and hoy < f <= (ahora + timedelta(days=7)).strftime("%Y-%m-%d"))
+                            for n in ("asuncion", "jejui")) / 2, 1)
+               for m in OPEN_METEO_MODELOS}
+        print("pronóstico de lluvia archivado:", sello, "| 7 días Asunción-Jejuí (mm):", tot)
+    except Exception as e:
+        # Open-Meteo limita por IP y la IP de la nube es compartida: a veces responde 429.
+        # Respaldo: el último pronóstico archivado de Open-Meteo, si tiene menos de 30 h
+        # (el modelo descarta los más viejos y entonces usa el GFS del INA).
+        print("Open-Meteo no respondió:", e)
+        previos = sorted(ARCHIVO_LLUVIA.glob("*_openmeteo.json"))
+        if previos:
+            (DATA / "openmeteo_lluvia.json").write_text(previos[-1].read_text())
+            print("se usa el último pronóstico archivado de Open-Meteo:", previos[-1].name)
+        else:
+            print("sin pronóstico archivado de Open-Meteo: se usa el GFS del INA")
+
+
+# ---------------------------------------------------------- SMN: modelo WRF 4 km
+# El Servicio Meteorológico Nacional publica abierto su modelo WRF determinístico (4 km,
+# 72 h, corridas 00/06/12/18 UTC) en AWS. Cada salida horaria es un netCDF de ~35 MB con
+# muchas variables; PP es la lluvia de esa hora (mm). Se lee solo el bloque de PP de cada
+# archivo con pedidos por rango (~1,6 MB), no el archivo entero.
+SMN_WRF = "https://smn-ar-wrf.s3.amazonaws.com"
+SMN_VENTANA = 3  # celdas a cada lado del punto: promedio en un cuadrado de ~28 km
+
+
+class _ArchivoRemoto:
+    """Archivo de solo lectura sobre HTTP con pedidos por rango, para abrirlo con h5py."""
+    BLOQUE = 1 << 18
+
+    def __init__(self, url):
+        import io
+        self.url, self.pos, self.cache = url, 0, {}
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "pronostico-rio/1.0"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            self.size = int(r.headers["Content-Length"])
+
+    def _rango(self, a, z):
+        for i in range(3):
+            try:
+                req = urllib.request.Request(self.url, headers={"User-Agent": "pronostico-rio/1.0",
+                                                                "Range": f"bytes={a}-{z}"})
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    return r.read()
+            except Exception:
+                if i == 2:
+                    raise
+                time.sleep(3 * (i + 1))
+
+    def _bloque(self, b):
+        if b not in self.cache:
+            a = b * self.BLOQUE
+            self.cache[b] = self._rango(a, min(a + self.BLOQUE, self.size) - 1)
+        return self.cache[b]
+
+    def readable(self): return True
+    def seekable(self): return True
+    def writable(self): return False
+    def tell(self): return self.pos
+    def close(self): pass
+    @property
+    def closed(self): return False
+    def flush(self): pass
+
+    def seek(self, off, whence=0):
+        self.pos = off if whence == 0 else self.pos + off if whence == 1 else self.size + off
+        return self.pos
+
+    def read(self, n=-1):
+        if n is None or n < 0:
+            n = self.size - self.pos
+        n = min(n, self.size - self.pos)
+        if n <= 0:
+            return b""
+        if n > self.BLOQUE:  # lectura grande (el bloque de datos de una variable): directa
+            out = self._rango(self.pos, self.pos + n - 1)
+        else:
+            out = bytearray()
+            while len(out) < n:
+                p = self.pos + len(out)
+                b = p // self.BLOQUE
+                blk = self._bloque(b)
+                out += blk[p - b * self.BLOQUE: p - b * self.BLOQUE + n - len(out)]
+            out = bytes(out)
+        self.pos += n
+        return out
+
+    def readinto(self, buf):
+        d = self.read(len(buf))
+        buf[:len(d)] = d
+        return len(d)
+
+
+def _smn_corridas(dia):
+    """Corridas del día (date UTC) con las 73 salidas horarias ya publicadas: {hora: n}."""
+    import re
+    url = f"{SMN_WRF}/?list-type=2&prefix=DATA/WRF/DET/{dia:%Y/%m/%d}/"
+    req = urllib.request.Request(url, headers={"User-Agent": "pronostico-rio/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        xml = r.read().decode()
+    n = {}
+    for h in re.findall(r"<Key>DATA/WRF/DET/\d{4}/\d\d/\d\d/(\d\d)/WRFDETAR_01H_", xml):
+        n[int(h)] = n.get(int(h), 0) + 1
+    return {h: c for h, c in n.items() if c >= 73}
+
+
+def _smn_url(ini, f):
+    return (f"{SMN_WRF}/DATA/WRF/DET/{ini:%Y/%m/%d/%H}/"
+            f"WRFDETAR_01H_{ini:%Y%m%d_%H}_{f:03d}.nc")
+
+
+def _smn_leer(url, variables):
+    import h5py
+    with h5py.File(_ArchivoRemoto(url), "r") as f:
+        return [f[v][0] if f[v].ndim == 3 else f[v][:] for v in variables]
+
+
+def _smn_leer_hora(args):
+    import numpy as np
+    r, f_, ventanas = args
+    pp, = _smn_leer(_smn_url(r, f_), ("PP",))
+    return {n: float(np.nanmean(pp[w])) for n, w in ventanas.items()}
+
+
+def lluvia_smn_wrf():
+    """Lluvia diaria pronosticada por el WRF del SMN en los 7 puntos de lluvia, por día
+    argentino (00 a 24 h), desde hoy hasta el último día completo de la última corrida
+    (2 a 3 días más). Las horas de hoy anteriores al inicio de la última corrida salen de
+    las corridas previas. Guarda data/smn_wrf_lluvia.json y una copia en el archivo de
+    pronósticos de lluvia."""
+    import h5py
+    import numpy as np
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+    from datetime import datetime, timezone
+    ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+    corridas = []
+    for d in (ahora.date() - timedelta(days=1), ahora.date()):
+        corridas += [datetime(d.year, d.month, d.day, h) for h in _smn_corridas(d)]
+    corridas.sort()
+    if not corridas:
+        raise RuntimeError("el SMN no tiene corridas completas del WRF de ayer ni de hoy")
+    ult = corridas[-1]
+    hoy = (ahora - timedelta(hours=3)).date()
+    inicio = datetime(hoy.year, hoy.month, hoy.day, 4)   # hora que termina 01:00 ART de hoy
+    fin_cob = ult + timedelta(hours=72)
+    # último día argentino completo: su última hora termina a las 03 UTC del día siguiente
+    ultimo_dia = (fin_cob - timedelta(hours=4)).date()
+    if datetime(ultimo_dia.year, ultimo_dia.month, ultimo_dia.day, 3) + timedelta(days=1) > fin_cob:
+        ultimo_dia -= timedelta(days=1)
+    horas = []
+    t = inicio
+    while t <= datetime(ultimo_dia.year, ultimo_dia.month, ultimo_dia.day, 3) + timedelta(days=1):
+        r = max((c for c in corridas if c < t <= c + timedelta(hours=72)), default=None)
+        if r is None:
+            raise RuntimeError(f"ninguna corrida del WRF cubre la hora {t:%Y-%m-%d %H} UTC")
+        horas.append((t, r, int((t - r).total_seconds() // 3600)))
+        t += timedelta(hours=1)
+
+    # h5py no lee en paralelo con hilos: se usan procesos (el principal no abre archivos)
+    ex = ProcessPoolExecutor(8, mp_context=multiprocessing.get_context("fork"))
+    lat, lon = ex.submit(_smn_leer, _smn_url(ult, 1), ("lat", "lon")).result()  # grilla fija
+    ventanas = {}
+    for n, (la, lo) in PUNTOS_LLUVIA.items():
+        i, j = np.unravel_index(((lat - la) ** 2 + (lon - lo) ** 2).argmin(), lat.shape)
+        ventanas[n] = (slice(i - SMN_VENTANA, i + SMN_VENTANA + 1),
+                       slice(j - SMN_VENTANA, j + SMN_VENTANA + 1))
+
+    with ex:
+        valores = list(ex.map(_smn_leer_hora, [(r, f_, ventanas) for _, r, f_ in horas]))
+    diario = {}
+    for (t, r, f_), v in zip(horas, valores):
+        dia = (t - timedelta(hours=4)).date().isoformat()
+        for n, x in v.items():
+            diario.setdefault(n, {}).setdefault(dia, 0.0)
+            diario[n][dia] += x
+    fechas = sorted(next(iter(diario.values())))
+    out = {"emitido": (ult - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M-03:00"),
+           "corrida": f"{ult:%Y-%m-%d %H} UTC",
+           "corridas_usadas": sorted({f"{r:%Y-%m-%d %H} UTC" for _, r, _ in horas}),
+           "puntos": {n: {"fecha": fechas, "smn_wrf": [round(diario[n][d], 1) for d in fechas]}
+                      for n in PUNTOS_LLUVIA}}
+    (DATA / "smn_wrf_lluvia.json").write_text(json.dumps(out))
+    ARCHIVO_LLUVIA.mkdir(parents=True, exist_ok=True)
+    sello = (ahora - timedelta(hours=3)).strftime("%Y-%m-%d_%Hh")
+    (ARCHIVO_LLUVIA / f"{sello}_smn_wrf.json").write_text(json.dumps(out))
+    aj = {d: round((diario["asuncion"][d] + diario["jejui"][d]) / 2, 1) for d in fechas}
+    print("WRF del SMN, corrida", out["corrida"], "| Asunción-Jejuí por día (mm):", aj)
+    return out
+
+
+if __name__ == "__main__":
+    DATA.mkdir(exist_ok=True)
+    alturas()
+    alturas_respaldo()
+    pronostico_ina()
+    lluvia_historica()
+    lluvia_pronostico()
+    lluvia_ina_reciente()
+    archivar_lluvia_pronostico()
