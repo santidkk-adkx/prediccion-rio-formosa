@@ -29,6 +29,7 @@ e `historial.csv` (una fila por corrida, para medir el acierto a posteriori).
 | Lluvia pronosticada en los 7 puntos (promedio GFS + ECMWF, 16 días, actualizada en cada corrida); también completa los días hasta hoy sin lluvia medida | Open-Meteo | api.open-meteo.com |
 | Lluvia pronosticada por el WRF 4 km del SMN (72 h, corridas 00/06/12/18 UTC): entra en el promedio de hoy y los 2 días siguientes; se lee solo el bloque de lluvia de cada salida horaria (necesita `h5py`) | SMN, datos abiertos en AWS | smn-ar-wrf.s3.amazonaws.com |
 | Respaldo de la lluvia pronosticada: GFS por cuenca | INA, series areales | alerta.ina.gob.ar |
+| Pronóstico experimental de Asunción (solo se archiva, no entra en el modelo) | B. Pereira y A. Wema, modelo GR4J | bpereirapy.github.io |
 
 Ceros de escala: Pilcomayo 52,29 m IGN (tabla INA), Corrientes 42,39 m IGN (base INA),
 Formosa 47,30 m IGN provisional (a confirmar con el INA). El modelo no los necesita:
@@ -115,6 +116,19 @@ se saca en vez de mostrarlo con advertencias. Por eso se sacaron (dic 2026):
 ## Lluvia de los últimos días (INA)
 
 NASA POWER publica con 2 a 4 días de atraso. `datos.lluvia_ina_reciente()` baja la lluvia observada por cuenca del INA (pluviómetros, `campo`, y CPC; solo ~3 meses de historia, con 1–2 días de atraso) y `modelo._relleno_ina()` completa con ella los días que faltan en los grupos local, cercano y medio. Para cada grupo y fuente elige el desfase de fecha (−1/0/+1 día) que mejor correlaciona con NASA POWER y lleva los valores a su escala con el cociente de sumas en los meses comunes. El Pantanal no tiene cuenca equivalente en el INA y sus días faltantes siguen en 0. El detalle queda en `lluvia_completada_ina` de `salida/pronostico.json`.
+
+## Archivo del pronóstico de Asunción
+
+En cada corrida `datos.asuncion()` guarda en `salida/asuncion_archivo/AAAA-MM-DD.json` las emisiones
+nuevas del [pronóstico experimental del río Paraguay en Asunción](https://bpereirapy.github.io/riopy-asuncion/)
+(modelo GR4J con lluvia CHIRPS-GEFS, 60 días, percentiles 5 a 95, caudal en Asunción y aportes de
+Porto Murtinho y afluentes), leídas del gráfico de cada informe porque la página no tiene descarga.
+Todavía **no entra en el pronóstico**: se archiva para medir su acierto. Pilcomayo repite a Asunción
+con un día de atraso (`P(t) ≈ A(t−1) + 0,69 m`, desvío 4,5 cm en oct–dic 2026), así que su pronóstico
+puede usarse como trayectoria de Pilcomayo, como hoy la del INA. En una prueba con las emisiones del
+13 al 19/12/2026 mejoró el pronóstico de Formosa a 2–6 días, pero en una simulación 2006–2025 con
+su error publicado no mejoró en general; por eso la idea es sumarlo a `combinar.py` como otra fuente,
+pesada por su acierto verificado, cuando haya unas semanas de archivo.
 
 ## Archivo del pronóstico de lluvia
 
