@@ -250,8 +250,8 @@ RELLENO_PRONOSTICO = {}
 
 
 def _leer_pronostico_lluvia(nombre, max_horas):
-    """Lee data/<nombre>: ({punto: DataFrame de modelos por fecha}, emitido) o None si no
-    existe o tiene más de `max_horas` horas."""
+    """Lee data/<nombre>: ({punto: DataFrame de modelos por fecha}, emitido, fuente) o None si
+    no existe o tiene más de `max_horas` horas."""
     path = DATA / nombre
     if not path.exists():
         return None
@@ -261,21 +261,22 @@ def _leer_pronostico_lluvia(nombre, max_horas):
         return None
     return ({n: pd.DataFrame({m: v for m, v in p.items() if m != "fecha"},
                              index=pd.to_datetime(p["fecha"]), dtype=float)
-             for n, p in d["puntos"].items()}, str(d["emitido"]))
+             for n, p in d["puntos"].items()}, str(d["emitido"]), d.get("fuente"))
 
 
 def lluvia_openmeteo(max_horas=30):
-    """Lluvia diaria pronosticada por punto: promedio de GFS + ECMWF (Open-Meteo, 16 días)
-    y, en los días que cubre (hoy y 2 días más), también del WRF 4 km del SMN.
+    """Lluvia diaria pronosticada por punto: promedio de GFS + ECMWF (Open-Meteo, 16 días; si no
+    respondió, los mismos modelos leídos directo de sus datos abiertos) y, en los días que
+    cubre (hoy y 2 días más), también del WRF 4 km del SMN.
     Devuelve (DataFrame, emitido, fuentes) o None si no hay ninguno de las últimas
-    `max_horas` horas. Si falta Open-Meteo, queda solo el WRF (fuentes sin "Open-Meteo")."""
+    `max_horas` horas. Si falta GFS + ECMWF, queda solo el WRF (fuentes sin "GFS + ECMWF")."""
     om = _leer_pronostico_lluvia("openmeteo_lluvia.json", max_horas)
     wrf = _leer_pronostico_lluvia("smn_wrf_lluvia.json", max_horas)
     if om is None and wrf is None:
         return None
     fuentes, emitidos, cols = [], [], {}
     if om is not None:
-        fuentes.append("Open-Meteo GFS + ECMWF")
+        fuentes.append("GFS + ECMWF: " + (om[2] or "Open-Meteo"))
         emitidos.append(om[1])
     if wrf is not None:
         fuentes.append("WRF SMN")
@@ -310,15 +311,17 @@ def completar_con_pronostico(df, hoy):
 
 def lluvia_futura_gfs(hoy):
     """Suma de lluvia pronosticada para los próximos 3 y 7 días por grupo.
-    Fuente principal: promedio GFS + ECMWF actualizados de Open-Meteo en los mismos puntos con
-    que se entrenó el modelo. Respaldo: la serie GFS por cuenca del INA (ojo: guarda para cada
+    Fuente principal: promedio GFS + ECMWF actualizados de Open-Meteo (o, si no respondió, leídos
+    directo de sus datos abiertos) en los mismos puntos con que se entrenó el modelo. Respaldo: la serie GFS por cuenca del INA (ojo: guarda para cada
     fecha el valor emitido 5 días antes y cubre solo 5 días)."""
     out = {}
     FUENTE_LLUVIA_FUTURA.clear()
     om = lluvia_openmeteo()
-    if om is not None and "Open-Meteo GFS + ECMWF" in om[2]:
+    if om is not None and any(f.startswith("GFS + ECMWF") for f in om[2]):
         om, emitido, fuentes = om
-        fuente = "promedio GFS + ECMWF (Open-Meteo)"
+        fuente = next(f for f in fuentes if f.startswith("GFS + ECMWF")).split(": ", 1)[1]
+        fuente = ("promedio GFS + ECMWF (Open-Meteo)" if fuente == "Open-Meteo"
+                  else ("promedio " if "+" in fuente else "") + fuente)
         if "WRF SMN" in fuentes:
             fuente += " + WRF del SMN en los primeros 3 días"
         FUENTE_LLUVIA_FUTURA.update({"fuente": fuente, "emitido": emitido})

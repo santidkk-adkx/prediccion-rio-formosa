@@ -5,6 +5,7 @@ Uso: python3 datos.py            -> actualiza todo en ./data
 """
 import json
 import time
+import urllib.error
 import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
@@ -220,15 +221,219 @@ def archivar_lluvia_pronostico():
         print("pronóstico de lluvia archivado:", sello, "| 7 días Asunción-Jejuí (mm):", tot)
     except Exception as e:
         # Open-Meteo limita por IP y la IP de la nube es compartida: a veces responde 429.
-        # Respaldo: el último pronóstico archivado de Open-Meteo, si tiene menos de 30 h
+        # Respaldo 1: los mismos modelos (GFS y ECMWF) leídos directo de sus datos abiertos en AWS.
+        # Respaldo 2: el último pronóstico archivado (Open-Meteo o directo), si tiene menos de 30 h
         # (el modelo descarta los más viejos y entonces usa el GFS del INA).
         print("Open-Meteo no respondió:", e)
-        previos = sorted(ARCHIVO_LLUVIA.glob("*_openmeteo.json"))
+        try:
+            out = lluvia_directa()
+            ok = [m for m in ("gfs", "ecmwf")
+                  if sum(v is not None for v in out["puntos"]["asuncion"][m]) >= 7]
+            if not ok:
+                raise RuntimeError("ni GFS ni ECMWF directo tienen al menos 7 días")
+            out["emitido"] = ahora.strftime("%Y-%m-%dT%H:%M-03:00")
+            out["fuente"] = " + ".join(m.upper() for m in ok) + ", datos abiertos de " \
+                + " y ".join({"gfs": "NOAA", "ecmwf": "ECMWF"}[m] for m in ok)
+            for p in out["puntos"].values():
+                for m in ("gfs", "ecmwf"):
+                    if m not in ok:
+                        p.pop(m)
+            (ARCHIVO_LLUVIA / f"{sello}_gfs_ecmwf.json").write_text(json.dumps(out))
+            (DATA / "openmeteo_lluvia.json").write_text(json.dumps(out))  # lo usa el modelo
+            print("se usa", out["fuente"], "en lugar de Open-Meteo")
+            return
+        except Exception as e2:
+            print("GFS/ECMWF directo tampoco:", e2)
+        previos = sorted(list(ARCHIVO_LLUVIA.glob("*_openmeteo.json")) + list(ARCHIVO_LLUVIA.glob("*_gfs_ecmwf.json")))
         if previos:
             (DATA / "openmeteo_lluvia.json").write_text(previos[-1].read_text())
-            print("se usa el último pronóstico archivado de Open-Meteo:", previos[-1].name)
+            print("se usa el último pronóstico archivado:", previos[-1].name)
         else:
-            print("sin pronóstico archivado de Open-Meteo: se usa el GFS del INA")
+            print("sin pronóstico archivado: se usa el GFS del INA")
+
+
+# ---------------------------------------- GFS y ECMWF directo (respaldo de Open-Meteo)
+# Open-Meteo limita por IP y la IP de la nube es compartida: a veces responde 429. Los mismos
+# dos modelos se publican abiertos en Google Cloud y en AWS (dos copias: si una falla se usa la
+# otra; el balde de ECMWF en AWS frena con 503 "SlowDown" si se le piden muchos archivos
+# seguidos), en GRIB2 con un índice por archivo: se baja solo el
+# mensaje de lluvia acumulada desde el inicio de la corrida (~120 kB GFS 0,5°, ~310 kB ECMWF
+# 0,25°), no el archivo entero. Necesita el paquete eccodes (pip install eccodes).
+GFS_ESPEJOS = ("https://storage.googleapis.com/global-forecast-system",
+               "https://noaa-gfs-bdp-pds.s3.amazonaws.com")
+ECMWF_ESPEJOS = ("https://storage.googleapis.com/ecmwf-open-data",
+                 "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com")
+DIRECTO_VENTANA = 0.25  # grados a cada lado del punto: promedio en un cuadrado de ~0,5° (como NASA POWER)
+
+
+def _get_bytes(url, rango=None, tries=5):
+    for i in range(tries):
+        try:
+            h = {"User-Agent": "pronostico-rio/1.0"}
+            if rango:
+                h["Range"] = "bytes=%d-%d" % rango
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=120) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (403, 404) or i == tries - 1:  # en S3, 403/404 = no existe
+                raise
+            time.sleep(3 * (i + 1))
+        except Exception:
+            if i == tries - 1:
+                raise
+            time.sleep(3 * (i + 1))
+
+
+def _get_espejos(rutas, rango=None):
+    """rutas: la misma ruta en cada espejo; devuelve la primera que responde."""
+    for i, url in enumerate(rutas):
+        try:
+            return _get_bytes(url, rango, tries=3)
+        except Exception:
+            if i == len(rutas) - 1:
+                raise
+
+
+def _existe(rutas):
+    try:
+        _get_espejos(rutas, (0, 0))
+        return True
+    except Exception:
+        return False
+
+
+def _grib_puntos(msg, factor=1.0):
+    """Promedio del campo del mensaje GRIB2 en un cuadrado alrededor de cada punto de lluvia."""
+    import eccodes
+    import numpy as np
+    h = eccodes.codes_new_from_message(msg)
+    try:
+        g = {k: eccodes.codes_get(h, k) for k in (
+            "Ni", "Nj", "latitudeOfFirstGridPointInDegrees", "longitudeOfFirstGridPointInDegrees",
+            "iDirectionIncrementInDegrees", "jDirectionIncrementInDegrees", "jScansPositively")}
+        v = eccodes.codes_get_values(h).reshape(g["Nj"], g["Ni"])
+    finally:
+        eccodes.codes_release(h)
+    dj = g["jDirectionIncrementInDegrees"] * (1 if g["jScansPositively"] else -1)
+    lats = g["latitudeOfFirstGridPointInDegrees"] + dj * np.arange(g["Nj"])
+    lons = g["longitudeOfFirstGridPointInDegrees"] + g["iDirectionIncrementInDegrees"] * np.arange(g["Ni"])
+    out = {}
+    for n, (la, lo) in PUNTOS_LLUVIA.items():
+        dlon = (lons - lo + 180) % 360 - 180
+        fi = np.abs(lats - la) <= DIRECTO_VENTANA + 1e-6
+        fj = np.abs(dlon) <= DIRECTO_VENTANA + 1e-6
+        out[n] = max(0.0, float(np.nanmean(v[np.ix_(fi, fj)])) * factor)
+    return out
+
+
+class _Modelo:
+    """Corridas y pasos disponibles de un modelo en AWS y cómo leer su lluvia acumulada."""
+    def __init__(self, nombre, horas_corrida, paso_max, pasos):
+        self.nombre, self.horas_corrida, self.paso_max, self.pasos = nombre, horas_corrida, paso_max, pasos
+
+    def paso_cercano(self, s):
+        return min(self.pasos, key=lambda p: (abs(p - s), p))
+
+
+def _gfs_url(ini, s, ext=""):
+    return [f"{b}/gfs.{ini:%Y%m%d}/{ini:%H}/atmos/gfs.t{ini:%H}z.pgrb2.0p50.f{s:03d}{ext}" for b in GFS_ESPEJOS]
+
+
+def _gfs_leer(ini, s):
+    import re
+    idx = _get_espejos(_gfs_url(ini, s, ".idx")).decode().splitlines()
+    for i, linea in enumerate(idx):
+        # lluvia acumulada desde el inicio: "APCP:surface:0-N hour acc" o "0-N day acc"
+        if re.search(r":APCP:surface:0-\d+ (hour|day) acc", linea):
+            a = int(linea.split(":")[1])
+            z = int(idx[i + 1].split(":")[1]) - 1
+            return _grib_puntos(_get_espejos(_gfs_url(ini, s), (a, z)))
+    raise ValueError("sin APCP en GFS %s f%03d" % (ini, s))
+
+
+def _ecmwf_url(ini, s, ext):
+    return [f"{b}/{ini:%Y%m%d}/{ini:%H}z/ifs/0p25/oper/{ini:%Y%m%d%H}0000-{s}h-oper-fc{ext}" for b in ECMWF_ESPEJOS]
+
+
+def _ecmwf_leer(ini, s):
+    for linea in _get_espejos(_ecmwf_url(ini, s, ".index")).decode().splitlines():
+        x = json.loads(linea)
+        if x.get("param") == "tp":
+            a = x["_offset"]
+            msg = _get_espejos(_ecmwf_url(ini, s, ".grib2"), (a, a + x["_length"] - 1))
+            return _grib_puntos(msg, factor=1000.0)  # m -> mm
+    raise ValueError("sin tp en ECMWF %s %dh" % (ini, s))
+
+
+GFS_DIRECTO = _Modelo("gfs", (0, 6, 12, 18), 384, list(range(0, 385, 3)))
+ECMWF_DIRECTO = _Modelo("ecmwf", (0, 12), 360, list(range(0, 145, 3)) + list(range(150, 361, 6)))
+
+
+def _ultima_corrida(m, ahora_utc, existe):
+    """Última corrida completa (ya está su último paso) en las últimas 36 h."""
+    from datetime import datetime
+    t = datetime(ahora_utc.year, ahora_utc.month, ahora_utc.day)
+    for h in range(int((ahora_utc - t).total_seconds() // 3600), -37, -1):
+        ini = t + timedelta(hours=h)
+        if ini.hour in m.horas_corrida and ini <= ahora_utc and existe(ini, m.paso_max):
+            return ini
+    return None
+
+
+def lluvia_directa(dias_previos=3, dias=16):
+    """Lluvia diaria pronosticada por GFS (NOAA) y ECMWF (IFS) en los 7 puntos, por día
+    argentino (03 a 03 UTC), leída directo de sus datos abiertos (Google Cloud o AWS). Mismo formato que la
+    copia de Open-Meteo (data/openmeteo_lluvia.json), para usarla en su lugar si no responde.
+    Cada día sale de la corrida más nueva que ya había empezado al comenzar el día: la última
+    completa para los días que vienen; la de 00 UTC de cada día para hoy y los días previos."""
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime, timezone
+    ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+    hoy = (ahora - timedelta(hours=3)).date()
+    fechas = [hoy + timedelta(days=k) for k in range(-dias_previos, dias)]
+    leer = {"gfs": _gfs_leer, "ecmwf": _ecmwf_leer}
+    urls = {"gfs": lambda ini, s: _gfs_url(ini, s, ".idx"), "ecmwf": lambda ini, s: _ecmwf_url(ini, s, ".index")}
+    out = {"puntos": {n: {"fecha": [f.isoformat() for f in fechas]} for n in PUNTOS_LLUVIA},
+           "corridas": {}}
+    for m in (GFS_DIRECTO, ECMWF_DIRECTO):
+        R = _ultima_corrida(m, ahora, lambda ini, s: _existe(urls[m.nombre](ini, s)))
+        corridas = sorted({R} if R else set()) + [datetime(f.year, f.month, f.day) for f in fechas if f <= hoy]
+        plan = {}  # fecha -> (corrida, paso inicio, paso fin)
+        for f in fechas:
+            a = datetime(f.year, f.month, f.day, 3)
+            for ini in sorted(set(corridas), reverse=True):
+                s0 = int((a - ini).total_seconds() // 3600)
+                if s0 < 0 or ini > ahora or s0 + 24 > m.paso_max + 3:
+                    continue
+                p0, p1 = m.paso_cercano(s0), m.paso_cercano(s0 + 24)
+                if p1 > p0:
+                    plan[f] = (ini, p0, p1)
+                    break
+        pedidos = {(ini, p) for ini, p0, p1 in plan.values() for p in (p0, p1) if p > 0}
+
+        def uno(k):
+            try:
+                return k, leer[m.nombre](*k)
+            except Exception as e:
+                return k, None
+        with ThreadPoolExecutor(4) as ex:
+            acum = dict(ex.map(uno, sorted(pedidos)))
+        for n in PUNTOS_LLUVIA:
+            serie = []
+            for f in fechas:
+                v = None
+                if f in plan:
+                    ini, p0, p1 = plan[f]
+                    a0 = {k: 0.0 for k in PUNTOS_LLUVIA} if p0 == 0 else acum.get((ini, p0))
+                    a1 = acum.get((ini, p1))
+                    if a0 is not None and a1 is not None:
+                        v = round(max(0.0, a1[n] - a0[n]), 1)
+                serie.append(v)
+            out["puntos"][n][m.nombre] = serie
+        ok = sum(v is not None for v in out["puntos"]["asuncion"][m.nombre])
+        out["corridas"][m.nombre] = R.strftime("%Y-%m-%dT%HZ") if R else None
+        print(f"{m.nombre.upper()} directo: corrida {out['corridas'][m.nombre]}, {ok} de {len(fechas)} días")
+    return out
 
 
 # ---------------------------------------------------------- SMN: modelo WRF 4 km

@@ -70,7 +70,7 @@ def png(s, path):
     ax.set_title(titular(s), loc="left", fontsize=13, fontweight="bold", color=TINTA)
     # leyenda arriba, a la derecha de las etiquetas de los niveles (que van sobre el borde izquierdo)
     ax.legend(loc="upper left", frameon=False, fontsize=9, ncol=2, bbox_to_anchor=(0.25, 1.0))
-    fig.text(0.01, 0.01, f"Datos: Prefectura/INA, lluvias NASA POWER, INA, GFS/ECMWF (Open-Meteo) y WRF del SMN. Último dato {s['ultimo_dato']}. "
+    fig.text(0.01, 0.01, f"Datos: Prefectura/INA, lluvias NASA POWER, INA, GFS/ECMWF (Open-Meteo, NOAA, ECMWF) y WRF del SMN. Último dato {s['ultimo_dato']}. "
              "Cada puerto tiene su propio cero: las curvas no se comparan en cota.", fontsize=8, color="#666")
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(path)

@@ -9,7 +9,7 @@ Modelo propio para pronosticar la altura del río Paraguay en Puerto Formosa a 1
 con Puerto Pilcomayo (aguas arriba), Corrientes (remanso del Paraná) y lluvias en la cuenca.
 
 ```bash
-pip install pandas scikit-learn matplotlib h5py
+pip install pandas scikit-learn matplotlib h5py eccodes
 python3 pronostico.py          # descarga datos, entrena, pronostica y genera salida/
 python3 pronostico.py --sin-descarga
 ```
@@ -27,6 +27,7 @@ e `historial.csv` (una fila por corrida, para medir el acierto a posteriori).
 | Lluvia diaria en 7 puntos, 2006–hoy | NASA POWER (PRECTOTCORR) | power.larc.nasa.gov |
 | Historia 1988–2005 para entrenar (`historia/historia_1988_2005.csv`): Formosa = escala de Puerto Alberdi (enfrente) − 0,03 m (435 días comparados en 2014–2026: desvío 5 cm, picos de 2014 y 2016 iguales), sin dos tramos dudosos (17–29/7/1996 y noviembre de 2000 a 2005); Pilcomayo y Corrientes de las series históricas del INA; lluvia de NASA POWER en los mismos 7 puntos. Archivo fijo, no se descarga en cada corrida | Dirección de Meteorología e Hidrología del Paraguay, INA, NASA POWER | meteorologia.gov.py |
 | Lluvia pronosticada en los 7 puntos (promedio GFS + ECMWF, 16 días, actualizada en cada corrida); también completa los días hasta hoy sin lluvia medida | Open-Meteo | api.open-meteo.com |
+| Respaldo de Open-Meteo (si responde error, por ejemplo 429 por el límite de pedidos): GFS 0,5° y ECMWF IFS 0,25° leídos directo de sus datos abiertos, por día argentino, en un cuadrado de ~0,5° alrededor de cada punto; se baja solo el mensaje de lluvia acumulada de cada archivo GRIB2 (necesita `eccodes`). Se archiva como `*_gfs_ecmwf.json` | NOAA y ECMWF, datos abiertos en Google Cloud (copia en AWS) | storage.googleapis.com, noaa-gfs-bdp-pds.s3.amazonaws.com, ecmwf-forecasts.s3.eu-central-1.amazonaws.com |
 | Lluvia pronosticada por el WRF 4 km del SMN (72 h, corridas 00/06/12/18 UTC): entra en el promedio de hoy y los 2 días siguientes; se lee solo el bloque de lluvia de cada salida horaria (necesita `h5py`) | SMN, datos abiertos en AWS | smn-ar-wrf.s3.amazonaws.com |
 | Respaldo de la lluvia pronosticada: GFS por cuenca | INA, series areales | alerta.ina.gob.ar |
 | Altura diaria observada en el puerto de Asunción: serie 1904–2026 fija en `historia/asuncion_dmh.csv` (`asuncion_dmh.py`, 44.881 días) y los últimos 15 días en cada corrida, guardados en `salida/asuncion_observada.csv` | Dirección de Meteorología e Hidrología del Paraguay (datos de la Armada y la ANNP) | meteorologia.gov.py |
