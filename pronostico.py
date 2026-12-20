@@ -132,6 +132,10 @@ def main():
             datos.lluvia_smn_wrf()
         except Exception as e:
             print("WRF del SMN no disponible (se sigue con GFS + ECMWF):", e)
+        try:
+            datos.asuncion()  # solo se archiva: todavía no entra en el pronóstico
+        except Exception as e:
+            print("pronóstico de Asunción no disponible (no afecta el pronóstico):", e)
 
     SALIDA.mkdir(exist_ok=True)
     df = M.cargar()
