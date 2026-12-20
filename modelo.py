@@ -1,0 +1,501 @@
+"""Modelo de pronóstico del río Paraguay en Puerto Formosa (1 a 14 días).
+
+Idea física
+-----------
+1. Equilibrio: con caudal sostenido, la altura en Formosa queda fijada por la de
+   Puerto Pilcomayo (aguas arriba, ~140 km) y por el remanso del Paraná en
+   Corrientes (aguas abajo, ~200 km):   F_eq = a + b·P + c·C
+2. Formosa se acerca a ese equilibrio con retraso. El "desfase" (F_eq − F) es la
+   variable que más explica cuánto falta subir o bajar.
+3. La onda que viene: tendencias de Pilcomayo y Corrientes (1, 3 y 7 días).
+4. Lluvias: acumuladas de 3 a 30 días en Formosa, el bajo Pilcomayo, Asunción,
+   Jejuí/Manduvirá, Concepción/Apa y el Pantanal, más la lluvia pronosticada
+   de los próximos 3 y 7 días (GFS del INA).
+
+Método: un modelo directo por horizonte k (cambio F(t+k) − F(t)), promedio de
+una regresión lineal regularizada (Ridge) y gradient boosting. Bandas de
+incertidumbre del 80 % a partir de los errores de validación cruzada por años
+en aguas altas.
+"""
+import json
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.linear_model import RidgeCV
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+warnings.filterwarnings("ignore")
+DATA = Path(__file__).parent / "data"
+HORIZONTES = list(range(1, 15))
+GRUPOS_LLUVIA = {
+    "local": ["formosa", "pilcomayo_bajo"],
+    "cercano": ["asuncion", "jejui"],
+    "medio": ["concepcion", "apa"],
+    "alto": ["pantanal"],
+}
+# Equivalencia entre grupos de lluvia y cuencas del pronóstico GFS del INA
+GFS_GRUPOS = {
+    "local": ["margen_der_pilcomayo_bermejo"],
+    "cercano": ["chaco_concepcion_asuncion", "jejui", "manduvira_piribebuy"],
+}
+NIVELES = {"alerta": 7.80, "evacuacion": 8.30}
+
+
+# ---------------------------------------------------------------- datos
+def _altura(sid):
+    d = json.load(open(DATA / f"obs_{sid}.json"))
+    # Día hidrológico argentino: UTC−3 fijo (evita los saltos del horario de verano 2007-09)
+    t = (pd.to_datetime([x["timestart"] for x in d], utc=True).tz_localize(None)
+         - pd.Timedelta(hours=3)).normalize()
+    s = pd.Series([x["valor"] for x in d], index=t).groupby(level=0).mean()
+    # respaldo: lectura de Prefectura más nueva que el INA (ver datos.alturas_respaldo)
+    r = DATA / "respaldo_pna.json"
+    if r.exists():
+        u = json.load(open(r)).get(str(sid))
+        if u:
+            dia = pd.Timestamp(u["medidoEn"][:10])
+            hora = int(u["medidoEn"][11:13])
+            # día que el INA no tiene, o lectura de las 18 h o más tarde del mismo día
+            # (el INA carga un valor diario; la lectura de la tarde es más nueva)
+            if dia > s.index.max() or (dia == s.index.max() and hora >= 18):
+                dif, n = diferencia_escala(sid, s, u)
+                s.loc[dia] = round(float(u["valor"]) + dif, 3)
+                RESPALDO_USADO[sid] = {**{k: u[k] for k in ("medidoEn", "valor")},
+                                       "diferencia_escala_m": round(dif, 3), "pares": n,
+                                       "valor_escala_ina": float(s.loc[dia])}
+    return s.sort_index()
+
+
+def diferencia_escala(sid, s, u, max_pares=10):
+    """Diferencia entre el valor diario del INA y la lectura de Prefectura de la misma hora del
+    día (INA − Prefectura), mediana de los días en que están los dos. Sale de la variación a 24,
+    48 y 72 h que publica rioalert y del archivo de lecturas de corridas anteriores."""
+    hora = u["medidoEn"][11:13]
+    dia = pd.Timestamp(u["medidoEn"][:10])
+    lect = {}
+    for j, clave in ((0, None), (1, "h24"), (2, "h48"), (3, "h72")):
+        var = 0.0 if clave is None else (u.get("variacion") or {}).get(clave)
+        if var is not None:
+            lect[dia - pd.Timedelta(days=j)] = float(u["valor"]) - float(var)
+    arch = Path(__file__).parent / "salida" / "lecturas_prefectura.csv"
+    if arch.exists():
+        a = pd.read_csv(arch, dtype={"serie": str})
+        a = a[(a.serie == str(sid)) & (a.medido_en.str[11:13] == hora)]
+        for _, f in a.iterrows():
+            lect.setdefault(pd.Timestamp(f.medido_en[:10]), float(f.valor))
+    pares = sorted((d, s[d] - v) for d, v in lect.items() if d in s.index and pd.notna(s[d]))[-max_pares:]
+    if not pares:
+        return 0.0, 0
+    return float(np.median([x for _, x in pares])), len(pares)
+
+
+RESPALDO_USADO = {}
+
+
+def datos_nombre(sid):
+    return {57: "Formosa", 55: "Pilcomayo", 19: "Corrientes"}.get(sid, str(sid))
+
+
+def _lluvia(nombre):
+    p = json.load(open(DATA / f"rain_{nombre}.json"))["properties"]["parameter"]["PRECTOTCORR"]
+    s = pd.Series(p, dtype=float)
+    s.index = pd.to_datetime(s.index, format="%Y%m%d")
+    return s.where(s >= 0)
+
+
+# Cuencas del INA (lluvia observada areal) equivalentes a cada grupo de puntos de NASA POWER.
+# El alto Paraguay (Pantanal) no tiene equivalente en el INA.
+INA_GRUPOS = {
+    "local": ["margen_der_pilcomayo_bermejo"],
+    "cercano": ["chaco_concepcion_asuncion", "jejui", "manduvira_piribebuy"],
+    "medio": ["ypane", "aquidaban", "apa"],
+}
+RELLENO_INA = {}
+
+
+def _relleno_ina(df):
+    """Completa los últimos días que NASA POWER todavía no publicó con la lluvia observada
+    por cuenca del INA (primero pluviómetros, después CPC). Para cada grupo y fuente se elige
+    el desfase de fecha (−1, 0 o +1 día) que mejor correlaciona con NASA POWER en los meses en
+    que hay datos de los dos, y se lleva a la escala de NASA POWER con el cociente de sumas."""
+    path = DATA / "lluvia_ina.json"
+    RELLENO_INA.clear()
+    if not path.exists():
+        return df
+    ina = json.load(open(path))
+    for g, cuencas in INA_GRUPOS.items():
+        col = "r_" + g
+        ult = df[col].last_valid_index()
+        if ult is None:
+            continue
+        for f in ("campo", "cpc"):
+            series = [pd.Series({pd.Timestamp(t): v for t, v in ina.get(c, {}).get(f, [])}, dtype=float)
+                      for c in cuencas]
+            series = [x for x in series if len(x)]
+            if not series:
+                continue
+            s = pd.concat(series, axis=1).mean(axis=1).where(lambda x: x >= 0)
+            mejor = None
+            for lag in (-1, 0, 1):
+                x = s.shift(lag, freq="D")
+                j = pd.concat([df[col], x], axis=1).dropna()
+                if len(j) < 30 or j.iloc[:, 1].sum() <= 0:
+                    continue
+                r = j.corr().iloc[0, 1]
+                if mejor is None or r > mejor[1]:
+                    esc = float(np.clip(j.iloc[:, 0].sum() / j.iloc[:, 1].sum(), 0.5, 2.0))
+                    mejor = (lag, r, esc, x)
+            if mejor is None:
+                continue
+            lag, r, esc, x = mejor
+            faltan = df.index[(df.index > ult) & df[col].isna()]
+            x = (x * esc).reindex(faltan).dropna()
+            if len(x):
+                df.loc[x.index, col] = x
+                d = RELLENO_INA.setdefault(g, {"desde": str(x.index.min().date()), "dias": 0, "mm": 0.0,
+                                                "fuentes": []})
+                d["hasta"] = str(x.index.max().date())
+                d["dias"] += len(x)
+                d["mm"] = round(d["mm"] + float(x.sum()), 1)
+                d["fuentes"].append({"fuente": f, "desfase_dias": lag, "escala": round(esc, 2),
+                                     "r": round(float(r), 2)})
+                ult = x.index.max()
+    return df
+
+
+# Historia 1988-2005. El INA tiene la serie diaria de Formosa recién desde 2006. Enfrente, en
+# Puerto Alberdi (Paraguay), la Dirección de Meteorología e Hidrología del Paraguay la mide desde
+# junio de 1988: en 435 días comparados (2014-2026), Formosa = Alberdi − 0,03 m (desvío 5 cm; los
+# picos de 2014 y 2016 coinciden). historia/historia_1988_2005.csv tiene esa serie (F, y la
+# lectura original en "alberdi"), Pilcomayo y Corrientes del INA (P, C) y la lluvia diaria de
+# NASA POWER en los 7 puntos. F queda vacía en dos tramos dudosos de Alberdi: 17-29/7/1996
+# (escalón de −0,6 m que vuelve solo) y de noviembre de 2000 a 2005 (copia de noviembre de 1999
+# y después 0,5 a 1 m más bajo que lo que dan Pilcomayo, Corrientes y Pilar).
+# Entrenar también con esos años bajó el error en aguas altas de 11 a 10 cm a 7 días y de 23 a
+# 21 cm a 14 días (validación 2006-2025); la banda se sigue calibrando solo con los errores de
+# 2006-2025 (ver pronostico.AÑOS_VALIDACION).
+HISTORIA = Path(__file__).parent / "historia" / "historia_1988_2005.csv"
+USAR_HISTORIA = True
+TRAMOS_EXCLUIDOS = [("1996-07-17", "1996-07-29"), ("2000-11-01", "2005-12-31")]
+
+
+def _historia():
+    h = pd.read_csv(HISTORIA, index_col=0, parse_dates=True).asfreq("D")
+    df = h[["F", "P", "C"]].interpolate(limit=3, limit_area="inside")  # huecos cortos de lectura
+    for a, b in TRAMOS_EXCLUIDOS:
+        df.loc[a:b, "F"] = np.nan
+    for g, pts in GRUPOS_LLUVIA.items():
+        df["r_" + g] = h[["lluvia_" + p for p in pts]].mean(axis=1)
+    return df
+
+
+def cargar():
+    df = pd.concat({"F": _altura(57), "P": _altura(55), "C": _altura(19)}, axis=1, sort=True).asfreq("D")
+    df = df.interpolate(limit=3)  # huecos cortos de lectura
+    for g, pts in GRUPOS_LLUVIA.items():
+        df["r_" + g] = pd.concat([_lluvia(p) for p in pts], axis=1).mean(axis=1).reindex(df.index)
+    df = _relleno_ina(df)
+    if USAR_HISTORIA and HISTORIA.exists():
+        h = _historia()
+        df = pd.concat([h[h.index < df.index.min()], df]).asfreq("D")
+    return df
+
+
+FUENTE_LLUVIA_FUTURA = {}
+RELLENO_PRONOSTICO = {}
+
+
+def _leer_pronostico_lluvia(nombre, max_horas):
+    """Lee data/<nombre>: ({punto: DataFrame de modelos por fecha}, emitido) o None si no
+    existe o tiene más de `max_horas` horas."""
+    path = DATA / nombre
+    if not path.exists():
+        return None
+    d = json.load(open(path))
+    emitido = pd.Timestamp(d["emitido"]).tz_convert(None)
+    if pd.Timestamp.now(tz="UTC").tz_convert(None) - emitido > pd.Timedelta(hours=max_horas):
+        return None
+    return ({n: pd.DataFrame({m: v for m, v in p.items() if m != "fecha"},
+                             index=pd.to_datetime(p["fecha"]), dtype=float)
+             for n, p in d["puntos"].items()}, str(d["emitido"]))
+
+
+def lluvia_openmeteo(max_horas=30):
+    """Lluvia diaria pronosticada por punto: promedio de GFS + ECMWF (Open-Meteo, 16 días)
+    y, en los días que cubre (hoy y 2 días más), también del WRF 4 km del SMN.
+    Devuelve (DataFrame, emitido, fuentes) o None si no hay ninguno de las últimas
+    `max_horas` horas. Si falta Open-Meteo, queda solo el WRF (fuentes sin "Open-Meteo")."""
+    om = _leer_pronostico_lluvia("openmeteo_lluvia.json", max_horas)
+    wrf = _leer_pronostico_lluvia("smn_wrf_lluvia.json", max_horas)
+    if om is None and wrf is None:
+        return None
+    fuentes, emitidos, cols = [], [], {}
+    if om is not None:
+        fuentes.append("Open-Meteo GFS + ECMWF")
+        emitidos.append(om[1])
+    if wrf is not None:
+        fuentes.append("WRF SMN")
+        emitidos.append(wrf[1])
+    puntos = {n for x in (om, wrf) if x is not None for n in x[0]}
+    for n in sorted(puntos):
+        partes = [x[0][n] for x in (om, wrf) if x is not None and n in x[0]]
+        if partes:
+            # promedio de los modelos disponibles en cada día (el WRF solo cubre 3 días)
+            cols[n] = pd.concat(partes, axis=1).mean(axis=1, skipna=True)
+    return pd.DataFrame(cols), " / ".join(emitidos), fuentes
+
+
+def completar_con_pronostico(df, hoy):
+    """Días hasta hoy que siguen sin lluvia medida (hoy, el Pantanal): se completan con la
+    lluvia que pronostican GFS y ECMWF para esos días (Open-Meteo, hasta 3 días atrás) y,
+    para hoy, también el WRF del SMN."""
+    RELLENO_PRONOSTICO.clear()
+    om = lluvia_openmeteo()
+    if om is None:
+        return df
+    om = om[0]
+    for g, pts in GRUPOS_LLUVIA.items():
+        col = "r_" + g
+        x = om[[p for p in pts if p in om]].mean(axis=1)
+        faltan = df.index[(df.index <= hoy) & df[col].isna() & df.index.isin(x.dropna().index)]
+        if len(faltan):
+            df.loc[faltan, col] = x[faltan].values
+            RELLENO_PRONOSTICO[g] = {"dias": [str(t.date()) for t in faltan], "mm": round(float(x[faltan].sum()), 1)}
+    return df
+
+
+def lluvia_futura_gfs(hoy):
+    """Suma de lluvia pronosticada para los próximos 3 y 7 días por grupo.
+    Fuente principal: promedio GFS + ECMWF actualizados de Open-Meteo en los mismos puntos con
+    que se entrenó el modelo. Respaldo: la serie GFS por cuenca del INA (ojo: guarda para cada
+    fecha el valor emitido 5 días antes y cubre solo 5 días)."""
+    out = {}
+    FUENTE_LLUVIA_FUTURA.clear()
+    om = lluvia_openmeteo()
+    if om is not None and "Open-Meteo GFS + ECMWF" in om[2]:
+        om, emitido, fuentes = om
+        fuente = "promedio GFS + ECMWF (Open-Meteo)"
+        if "WRF SMN" in fuentes:
+            fuente += " + WRF del SMN en los primeros 3 días"
+        FUENTE_LLUVIA_FUTURA.update({"fuente": fuente, "emitido": emitido})
+        for grupo in GFS_GRUPOS:
+            s = om[[p for p in GRUPOS_LLUVIA[grupo] if p in om]].mean(axis=1)
+            for n in (3, 7):
+                w = s[(s.index > hoy) & (s.index <= hoy + pd.Timedelta(days=n))]
+                out[f"rf{n}_{grupo}"] = float(w.fillna(0).sum()) if len(w) else np.nan
+        return out
+    FUENTE_LLUVIA_FUTURA["fuente"] = "INA, GFS por cuenca (respaldo)"
+    path = DATA / "gfs_areal.json"
+    g = json.load(open(path)) if path.exists() else {}
+    for grupo, cuencas in GFS_GRUPOS.items():
+        series = []
+        for c in cuencas:
+            s = pd.Series({pd.Timestamp(x[0]): x[1] for x in g.get(c, [])}, dtype=float)
+            series.append(s)
+        s = pd.concat(series, axis=1).mean(axis=1) if series else pd.Series(dtype=float)
+        for n in (3, 7):
+            w = s[(s.index > hoy) & (s.index <= hoy + pd.Timedelta(days=n))]
+            # si el GFS cubre menos días que la ventana, se completa con 0 (supuesto conservador)
+            out[f"rf{n}_{grupo}"] = float(w.sum()) if len(w) else np.nan
+    return out
+
+
+# ---------------------------------------------------------- variables
+def variables(df, eq):
+    X = pd.DataFrame(index=df.index)
+    a, b, c = eq
+    X["desfase"] = a + b * df.P + c * df.C - df.F
+    X["F"] = df.F
+    X["P"] = df.P
+    X["C"] = df.C
+    for n in (1, 3, 7):
+        X[f"dP{n}"] = df.P - df.P.shift(n)
+        X[f"dF{n}"] = df.F - df.F.shift(n)
+        X[f"dC{n}"] = df.C - df.C.shift(n)
+    X["dP1_lag1"] = X.dP1.shift(1)
+    X["acel_P"] = X.dP1 - X.dP1.shift(3)
+    X["desfase_x_dP3"] = X.desfase * X.dP3
+    for g in GRUPOS_LLUVIA:
+        r = df["r_" + g]
+        for n in (3, 7, 15, 30):
+            X[f"r{n}_{g}"] = r.rolling(n, min_periods=n - 1).sum()
+    # lluvia futura (en entrenamiento: la observada; en operación: el GFS)
+    for g in GFS_GRUPOS:
+        r = df["r_" + g]
+        for n in (3, 7):
+            X[f"rf{n}_{g}"] = r[::-1].rolling(n, min_periods=n).sum()[::-1].shift(-n)
+    X["doy_s"] = np.sin(2 * np.pi * df.index.dayofyear / 365.25)
+    X["doy_c"] = np.cos(2 * np.pi * df.index.dayofyear / 365.25)
+    return X
+
+
+def ajustar_equilibrio(df):
+    d = df[["F", "P", "C"]].diff().rolling(5).mean()
+    st = df[(d.F.abs() < 0.02) & (d.P.abs() < 0.02)][["F", "P", "C"]].dropna()
+    A = np.c_[np.ones(len(st)), st.P, st.C]
+    coef = np.linalg.lstsq(A, st.F, rcond=None)[0]
+    return tuple(coef), float((st.F - A @ coef).std()), len(st)
+
+
+def _modelos():
+    lin = make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-2, 3, 20)))
+    gbm = HistGradientBoostingRegressor(max_iter=400, learning_rate=0.04, max_leaf_nodes=15,
+                                        min_samples_leaf=40, l2_regularization=1.0, random_state=0)
+    return lin, gbm
+
+
+def _pesos(X):
+    # más peso a aguas altas, que es lo que interesa pronosticar bien
+    return np.where(X.F > 6.0, 3.0, 1.0) * np.where(X.P > 6.5, 2.0, 1.0)
+
+
+def entrenar(df, columnas, k, hasta=None):
+    eq, _, _ = ajustar_equilibrio(df if hasta is None else df[df.index <= hasta])
+    X = variables(df, eq)[columnas]
+    y = df.F.shift(-k) - df.F
+    m = X.notna().all(axis=1) & y.notna()
+    if hasta is not None:
+        m &= X.index <= hasta - pd.Timedelta(days=k)
+    lin, gbm = _modelos()
+    w = _pesos(X[m])
+    lin.fit(X[m], y[m], ridgecv__sample_weight=w)
+    gbm.fit(X[m], y[m], sample_weight=w)
+    return eq, lin, gbm
+
+
+def predecir(modelos, x):
+    lin, gbm = modelos
+    return 0.5 * lin.predict(x) + 0.5 * gbm.predict(x), lin.predict(x), gbm.predict(x)
+
+
+# --------------------------------------------------------- validación
+def validar(df, columnas, horizontes=(1, 3, 5, 7, 10, 14), años=None):
+    """Validación cruzada por años completos: entrena sin el año y predice ese año."""
+    años = años or sorted(set(df.index.year) - {2026})
+    filas = []
+    for k in horizontes:
+        y_all = df.F.shift(-k) - df.F
+        for yr in años:
+            test = df.index.year == yr
+            train = ~test & (df.index.year != 2026)
+            eq, _, _ = ajustar_equilibrio(df[train])
+            X = variables(df, eq)[columnas]
+            m = X.notna().all(axis=1) & y_all.notna()
+            lin, gbm = _modelos()
+            w = _pesos(X[m & train])
+            lin.fit(X[m & train], y_all[m & train], ridgecv__sample_weight=w)
+            gbm.fit(X[m & train], y_all[m & train], sample_weight=w)
+            mt = m & test
+            if mt.sum() == 0:
+                continue
+            p, pl, pg = predecir((lin, gbm), X[mt])
+            filas.append(pd.DataFrame({"k": k, "año": yr, "real": y_all[mt], "ens": p, "lin": pl,
+                                       "gbm": pg, "pers": 0.0, "F": df.F[mt], "P": df.P[mt]},
+                                      index=X.index[mt]))
+    return pd.concat(filas)
+
+
+def resumen_validacion(v):
+    def rmse(a, b):
+        return float(np.sqrt(np.mean((a - b) ** 2)))
+    out = []
+    for k, g in v.groupby("k"):
+        alta = g[(g.F > 6.5) | (g.P > 6.0)]
+        out.append({"k": k,
+                    "rmse_persist": rmse(g.real, g.pers), "rmse_modelo": rmse(g.real, g.ens),
+                    "rmse_lin": rmse(g.real, g.lin), "rmse_gbm": rmse(g.real, g.gbm),
+                    "alta_persist": rmse(alta.real, alta.pers), "alta_modelo": rmse(alta.real, alta.ens),
+                    "alta_n": len(alta)})
+    return pd.DataFrame(out).set_index("k").round(3)
+
+
+# ------------------------------------------- trayectoria futura (INA)
+# Para el horizonte k se agregan variables sobre dónde estarán Pilcomayo y Corrientes en t+k.
+# Entrenamiento: valores observados (pronóstico perfecto). Operación: pronóstico del INA,
+# corregido para que arranque en la última lectura observada.
+COLS_FUTURO = ["eq_fut", "dP_fut", "dC_fut", "P_media_fut"]
+
+
+def futuro_observado(df, k):
+    """Valores futuros observados de P y C, alineados en t (para entrenar)."""
+    return pd.DataFrame({
+        "P_k": df.P.shift(-k), "C_k": df.C.shift(-k),
+        "P_media": df.P.rolling(k).mean().shift(-k),
+    }, index=df.index)
+
+
+def variables_futuro(df, eq, fut):
+    """fut: DataFrame con P_k, C_k, P_media alineado en t."""
+    a, b, c = eq
+    return pd.DataFrame({
+        "eq_fut": a + b * fut.P_k + c * fut.C_k - df.F,
+        "dP_fut": fut.P_k - df.P,
+        "dC_fut": fut.C_k - df.C,
+        "P_media_fut": fut.P_media - df.P,
+    }, index=df.index)
+
+
+def matriz(df, eq, columnas, k=None, fut=None):
+    X = variables(df, eq)[columnas]
+    if k is not None:
+        fut = futuro_observado(df, k) if fut is None else fut
+        X = X.join(variables_futuro(df, eq, fut))
+    return X
+
+
+def entrenar_fut(df, columnas, k):
+    eq, _, _ = ajustar_equilibrio(df)
+    X = matriz(df, eq, columnas, k)
+    y = df.F.shift(-k) - df.F
+    m = X.notna().all(axis=1) & y.notna()
+    lin, gbm = _modelos()
+    w = _pesos(X[m])
+    lin.fit(X[m], y[m], ridgecv__sample_weight=w)
+    gbm.fit(X[m], y[m], sample_weight=w)
+    return eq, lin, gbm
+
+
+def validar_fut(df, columnas, horizontes=(1, 3, 5, 7), ruido_dia=0.0, seed=0):
+    """Como validar(), con trayectoria futura. ruido_dia: desvío (m) por día de horizonte que se
+    suma a P y C futuros en los años de prueba, para simular un pronóstico imperfecto."""
+    rng = np.random.default_rng(seed)
+    años = sorted(set(df.index.year) - {2026})
+    filas = []
+    for k in horizontes:
+        y_all = df.F.shift(-k) - df.F
+        fut_ok = futuro_observado(df, k)
+        for yr in años:
+            test = df.index.year == yr
+            train = ~test & (df.index.year != 2026)
+            eq, _, _ = ajustar_equilibrio(df[train])
+            X = matriz(df, eq, columnas, k)
+            m = X.notna().all(axis=1) & y_all.notna()
+            lin, gbm = _modelos()
+            w = _pesos(X[m & train])
+            lin.fit(X[m & train], y_all[m & train], ridgecv__sample_weight=w)
+            gbm.fit(X[m & train], y_all[m & train], sample_weight=w)
+            mt = m & test
+            if mt.sum() == 0:
+                continue
+            fut = fut_ok[mt].copy()
+            if ruido_dia:
+                e = rng.normal(0, ruido_dia * k, (mt.sum(), 2))
+                fut["P_k"] += e[:, 0]
+                fut["C_k"] += e[:, 1]
+                fut["P_media"] += e[:, 0] / 2
+            Xt = variables(df, eq)[columnas][mt].join(variables_futuro(df[mt], eq, fut))
+            p, pl, pg = predecir((lin, gbm), Xt)
+            filas.append(pd.DataFrame({"k": k, "año": yr, "real": y_all[mt], "ens": p, "lin": pl,
+                                       "gbm": pg, "pers": 0.0, "F": df.F[mt], "P": df.P[mt]},
+                                      index=Xt.index))
+    return pd.concat(filas)
+
+
+COLS_ALTURAS = ["desfase", "F", "P", "C", "dP1", "dP3", "dP7", "dF1", "dF3", "dF7", "dC1", "dC3",
+                "dC7", "dP1_lag1", "acel_P", "desfase_x_dP3", "doy_s", "doy_c"]
+COLS_LLUVIA_PASADA = [f"r{n}_{g}" for g in GRUPOS_LLUVIA for n in (3, 7, 15, 30)]
+COLS_LLUVIA_FUTURA = [f"rf{n}_{g}" for g in GFS_GRUPOS for n in (3, 7)]

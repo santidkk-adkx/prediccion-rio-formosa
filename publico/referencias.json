@@ -1,0 +1,35 @@
+{
+ "generado": "2026-12-20T11:18",
+ "altura_hoy": 8.83,
+ "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
+ "referencias": [
+  {
+   "id": "c83",
+   "nombre": "Crecida de 1983",
+   "altura": 10.73,
+   "tipo": "historico",
+   "incertidumbre": null,
+   "ya_superada": false,
+   "prob": {
+    "3": 0.025,
+    "7": 0.23478593571332274,
+    "14": 0.6055566512315244
+   },
+   "fecha_central": "2027-01-02"
+  },
+  {
+   "id": "defensa",
+   "nombre": "Defensa de la ciudad",
+   "altura": 11.7,
+   "tipo": "oficial",
+   "incertidumbre": null,
+   "ya_superada": false,
+   "prob": {
+    "3": 0.025,
+    "7": 0.025,
+    "14": 0.15000236110455267
+   },
+   "fecha_central": null
+  }
+ ]
+}
