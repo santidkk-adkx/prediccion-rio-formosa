@@ -503,6 +503,27 @@ def asuncion():
           f"mediana +1 d {p['p50'][0]:.2f} m, pico {p['p50'][pico]:.2f} m el {p['fecha'][pico]}")
 
 
+ASUNCION_OBSERVADA = Path(__file__).parent / "salida" / "asuncion_observada.csv"
+
+
+def asuncion_observada():
+    """Agrega a salida/asuncion_observada.csv los últimos 15 días de altura en el puerto de
+    Asunción que publica la DMH del Paraguay (página 1 de la tabla; ver asuncion_dmh.py)."""
+    import pandas as pd
+    import asuncion_dmh as AD
+    filas = AD.filas_html(AD._get(AD.URL.format(1), tries=3))
+    if not filas:
+        raise ValueError("la página de la DMH no trajo lecturas")
+    nuevo = pd.DataFrame([(pd.to_datetime(d, format="%d-%m-%Y"), float(v)) for d, v in filas],
+                         columns=["fecha", "A"]).set_index("fecha")
+    if ASUNCION_OBSERVADA.exists():
+        viejo = pd.read_csv(ASUNCION_OBSERVADA, index_col=0, parse_dates=True)
+        nuevo = pd.concat([viejo[~viejo.index.isin(nuevo.index)], nuevo])
+    nuevo.sort_index().to_csv(ASUNCION_OBSERVADA, float_format="%.2f")
+    ult = nuevo.sort_index().iloc[-1]
+    print(f"Asunción observada (DMH): {ult.name.date()} {ult.A:.2f} m")
+
+
 if __name__ == "__main__":
     DATA.mkdir(exist_ok=True)
     alturas()
@@ -513,3 +534,7 @@ if __name__ == "__main__":
     lluvia_ina_reciente()
     archivar_lluvia_pronostico()
     asuncion()
+    try:
+        asuncion_observada()
+    except Exception as e:
+        print("altura observada de Asunción (DMH) no disponible:", e)
