@@ -16,7 +16,8 @@ import modelo as M
 
 BASE = Path(__file__).parent
 SALIDA = BASE / "salida"
-COLS = M.COLS_ALTURAS + M.COLS_LLUVIA_PASADA + M.COLS_LLUVIA_FUTURA
+COLS_BASE = M.COLS_ALTURAS + M.COLS_LLUVIA_PASADA + M.COLS_LLUVIA_FUTURA
+COLS = COLS_BASE + M.COLS_ASUNCION  # con Asunción; si falta su lectura, ver con_asuncion()
 
 
 # Bandas: error de validación (real − pronóstico) de los N_SIMILARES casos del pasado más
@@ -42,8 +43,31 @@ FACTOR_MAX = 2.0
 AÑOS_VALIDACION = list(range(2006, 2026))
 
 
-def validacion(df):
-    v = M.validar(df, COLS, horizontes=M.HORIZONTES, años=AÑOS_VALIDACION)
+def con_asuncion(df, hoy):
+    """Decide si el modelo de hoy usa Asunción observada y con qué lectura. Usa la de hoy; si
+    todavía no está, la de ayer, y entonces desplaza toda la serie un día (el modelo se entrena
+    y valida igual que se usa: con A(t-1); en la validación 2006-2025 conserva ~la mitad de la
+    mejora). Si tampoco está la de ayer (o faltan las de 1, 3 y 7 días antes, para las
+    variaciones), sigue sin Asunción. Cambia df (columna A) y devuelve (columnas, estado)."""
+    if "A" not in df:
+        return COLS_BASE, {"usada": False, "motivo": "sin serie de Asunción"}
+    a = df.A
+    for retraso in (0, 1):
+        dia = hoy - pd.Timedelta(days=retraso)
+        dias = [dia - pd.Timedelta(days=n) for n in (0, 1, 3, 7)]
+        if all(d in a.index and pd.notna(a[d]) for d in dias):
+            if retraso:
+                df["A"] = a.shift(retraso)
+            return COLS, {"usada": True, "fecha_lectura": dia.date().isoformat(),
+                          "altura": float(a[dia]), "retraso_dias": retraso}
+    ult = a.last_valid_index()
+    df.drop(columns="A", inplace=True)
+    return COLS_BASE, {"usada": False, "motivo": "falta la lectura de hoy y de ayer",
+                       "ultima_lectura": None if ult is None else ult.date().isoformat()}
+
+
+def validacion(df, cols=COLS_BASE):
+    v = M.validar(df, cols, horizontes=M.HORIZONTES, años=AÑOS_VALIDACION)
     return v, M.resumen_validacion(v[v.k.isin([1, 3, 5, 7, 10, 14])])
 
 
@@ -133,9 +157,13 @@ def main():
         except Exception as e:
             print("WRF del SMN no disponible (se sigue con GFS + ECMWF):", e)
         try:
-            datos.asuncion()  # solo se archiva: todavía no entra en el pronóstico
+            datos.asuncion()  # el pronóstico solo se archiva; lo observado que trae entra en el modelo
         except Exception as e:
             print("pronóstico de Asunción no disponible (no afecta el pronóstico):", e)
+        try:
+            datos.asuncion_observada()
+        except Exception as e:
+            print("altura observada de Asunción (DMH) no disponible:", e)
 
     SALIDA.mkdir(exist_ok=True)
     df = M.cargar()
@@ -149,9 +177,12 @@ def main():
     for g in M.GRUPOS_LLUVIA:
         df.loc[df.index > df["r_" + g].last_valid_index(), "r_" + g] = 0.0
 
+    cols, asuncion = con_asuncion(df, hoy)
+    print("Asunción observada:", asuncion)
+
     eq, eq_rmse, eq_n = M.ajustar_equilibrio(df)
     X = M.variables(df, eq)
-    x = X.loc[[hoy], COLS].copy()
+    x = X.loc[[hoy], cols].copy()
     gfs = M.lluvia_futura_gfs(hoy)
     for c, val in gfs.items():
         x[c] = val if not np.isnan(val) else 0.0
@@ -159,7 +190,7 @@ def main():
     for c in M.COLS_LLUVIA_FUTURA:
         x_sin[c] = 0.0
 
-    v_cv, resumen = validacion(df)
+    v_cv, resumen = validacion(df, cols)
     est = estado_rio(df, eq)
     bandas = bandas_similares(v_cv, est, hoy)
 
@@ -175,12 +206,12 @@ def main():
     filas, fuentes_k = [], {}
     for k in M.HORIZONTES:
         fecha = hoy + pd.Timedelta(days=k)
-        _, lin, gbm = M.entrenar(df, COLS, k)
+        _, lin, gbm = M.entrenar(df, cols, k)
         c, cl, cg = M.predecir((lin, gbm), x)
         s, _, _ = M.predecir((lin, gbm), x_sin)
         propio = f0 + c[0]
         fuentes = {"F": propio}
-        d = CB.con_trayectoria(df, eq, x, hoy, COLS, trayP, trayC, k)
+        d = CB.con_trayectoria(df, eq, x, hoy, cols, trayP, trayC, k)
         if d is not None:
             fuentes["D"] = d
         if fecha in trayF.index:
@@ -228,6 +259,7 @@ def main():
         "generado": datetime.now().isoformat(timespec="minutes"),
         "ultimo_dato": hoy.date().isoformat(),
         "actual": {k: float(df.loc[hoy, k]) for k in ("F", "P", "C")},
+        "asuncion": asuncion,
         "niveles": M.NIVELES,
         "equilibrio": {"a": eq[0], "b": eq[1], "c": eq[2], "rmse": eq_rmse, "n_dias": eq_n,
                        "F_eq_hoy": round(eq[0] + eq[1] * df.P[hoy] + eq[2] * df.C[hoy], 2)},
