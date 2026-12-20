@@ -405,6 +405,104 @@ def lluvia_smn_wrf():
     return out
 
 
+# Pronóstico experimental de Asunción (modelo GR4J, B. A. Pereira Zelaya y A. Wehrle Martínez): 60 días con percentiles.
+# No tiene API: los datos van dentro del gráfico Plotly de cada informe. Se archiva cada emisión en
+# salida/asuncion_archivo/AAAA-MM-DD.json para medir su acierto antes de usarlo en el modelo
+# (ver /metodo/: Pilcomayo(t) ≈ Asunción(t−1) + 0,69 m). Todavía NO entra en el pronóstico.
+ASUNCION = "https://bpereirapy.github.io/riopy-asuncion/"
+ARCHIVO_ASUNCION = Path(__file__).parent / "salida" / "asuncion_archivo"
+
+
+def _get_texto(url, tries=3):
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "pronostico-rio/1.0"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read().decode("utf-8")
+        except Exception:
+            if i == tries - 1:
+                raise
+            time.sleep(5 * (i + 1))
+
+
+def _plotly_trazas(html):
+    import re
+    dec = json.JSONDecoder()
+    trazas = []
+    for m in re.finditer(r"Plotly\.newPlot\(\s*[\"'][^\"']+[\"']\s*,\s*", html):
+        data, _ = dec.raw_decode(html, m.end())
+        trazas += data
+    return trazas
+
+
+def _asuncion_extraer(html):
+    """Series del informe: pronóstico de altura (p5..p95), caudales y lo observado."""
+    import re
+    tr = _plotly_trazas(html)
+    dia = lambda xs: [x[:10] for x in xs]
+    out = {"pronostico": {}, "observado": {}}
+    for i, t in enumerate(tr):
+        n = t.get("name") or ""
+        if n.startswith("Pronóstico P") and "–" in n:
+            lo, hi = re.findall(r"P(\d+)", n)
+            out["pronostico"]["fecha"] = dia(t["x"])
+            out["pronostico"]["p" + lo] = t["y"]
+            out["pronostico"]["p" + hi] = tr[i - 1]["y"]  # la traza anterior es el borde superior
+        elif n == "Pronóstico (mediana)":
+            out["pronostico"]["fecha"] = dia(t["x"])
+            out["pronostico"]["p50"] = t["y"]
+        elif n == "Q Asunción (mediana)":
+            out["pronostico"]["q50"] = t["y"]
+        elif n == "aporte Murtinho (pronóstico)":
+            out["pronostico"]["q_murtinho"] = t["y"]
+        elif n == "aporte afluentes":
+            out["pronostico"]["q_afluentes"] = t["y"]
+        elif n.startswith("Observado"):
+            out["observado"]["fecha"] = dia(t["x"])
+            out["observado"]["h"] = t["y"]
+        elif n == "Q Asunción observado":
+            out["observado"]["fecha_q"] = dia(t["x"])
+            out["observado"]["q"] = t["y"]
+        elif n.startswith("Murtinho medido"):
+            out["observado"]["fecha_murtinho_12d"] = dia(t["x"])
+            out["observado"]["q_murtinho_12d"] = t["y"]
+    if "p50" not in out["pronostico"]:
+        raise ValueError("no se encontró la mediana del pronóstico")
+    return out
+
+
+def asuncion():
+    """Archiva las emisiones del pronóstico de Asunción que todavía no están guardadas
+    (la portada, que es la última, y las del archivo de la página)."""
+    import re
+    ARCHIVO_ASUNCION.mkdir(parents=True, exist_ok=True)
+    portada = _get_texto(ASUNCION)
+    urls = {}
+    for f in re.findall(r"informes/PREVISION_RIOPY_ASUNCION_(\d{8})\.html",
+                        _get_texto(ASUNCION + "archivo.html")):
+        urls[f"{f[:4]}-{f[4:6]}-{f[6:]}"] = ASUNCION + f"informes/PREVISION_RIOPY_ASUNCION_{f}.html"
+    nuevas = []
+    for em in sorted(urls):
+        destino = ARCHIVO_ASUNCION / f"{em}.json"
+        if destino.exists():
+            continue
+        d = _asuncion_extraer(_get_texto(urls[em]))
+        destino.write_text(json.dumps({"emision": em, "fuente": urls[em], **d}))
+        nuevas.append(em)
+    # La portada puede traer una emisión que todavía no está en el archivo: su fecha es el último
+    # día observado (el pronóstico arranca al día siguiente).
+    d = _asuncion_extraer(portada)
+    em = (date.fromisoformat(d["pronostico"]["fecha"][0]) - timedelta(days=1)).isoformat()
+    destino = ARCHIVO_ASUNCION / f"{em}.json"
+    if not destino.exists():
+        destino.write_text(json.dumps({"emision": em, "fuente": ASUNCION, **d}))
+        nuevas.append(em)
+    p = d["pronostico"]
+    pico = max(range(len(p["p50"])), key=lambda i: p["p50"][i])
+    print(f"pronóstico de Asunción: emisión {em}, nuevas archivadas {nuevas or 'ninguna'} | "
+          f"mediana +1 d {p['p50'][0]:.2f} m, pico {p['p50'][pico]:.2f} m el {p['fecha'][pico]}")
+
+
 if __name__ == "__main__":
     DATA.mkdir(exist_ok=True)
     alturas()
@@ -414,3 +512,4 @@ if __name__ == "__main__":
     lluvia_pronostico()
     lluvia_ina_reciente()
     archivar_lluvia_pronostico()
+    asuncion()
