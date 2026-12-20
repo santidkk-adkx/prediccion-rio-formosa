@@ -29,7 +29,8 @@ e `historial.csv` (una fila por corrida, para medir el acierto a posteriori).
 | Lluvia pronosticada en los 7 puntos (promedio GFS + ECMWF, 16 días, actualizada en cada corrida); también completa los días hasta hoy sin lluvia medida | Open-Meteo | api.open-meteo.com |
 | Lluvia pronosticada por el WRF 4 km del SMN (72 h, corridas 00/06/12/18 UTC): entra en el promedio de hoy y los 2 días siguientes; se lee solo el bloque de lluvia de cada salida horaria (necesita `h5py`) | SMN, datos abiertos en AWS | smn-ar-wrf.s3.amazonaws.com |
 | Respaldo de la lluvia pronosticada: GFS por cuenca | INA, series areales | alerta.ina.gob.ar |
-| Pronóstico experimental de Asunción (solo se archiva, no entra en el modelo) | B. A. Pereira Zelaya y A. Wehrle Martínez (PEISA), modelo GR4J | bpereirapy.github.io |
+| Altura diaria observada en el puerto de Asunción: serie 1904–2026 fija en `historia/asuncion_dmh.csv` (`asuncion_dmh.py`, 44.881 días) y los últimos 15 días en cada corrida, guardados en `salida/asuncion_observada.csv` | Dirección de Meteorología e Hidrología del Paraguay (datos de la Armada y la ANNP) | meteorologia.gov.py |
+| Pronóstico experimental de Asunción (se archiva; no entra en el modelo, solo la altura observada que trae cada informe, igual a la de la DMH) | B. A. Pereira Zelaya y A. Wehrle Martínez (PEISA), modelo GR4J | bpereirapy.github.io |
 
 Ceros de escala: Pilcomayo 52,29 m IGN (tabla INA), Corrientes 42,39 m IGN (base INA),
 Formosa 47,30 m IGN provisional (a confirmar con el INA). El modelo no los necesita:
@@ -40,6 +41,11 @@ trabaja en la escala de cada puerto.
 1. **Equilibrio:** en días estables, `F ≈ −0,13 + 0,97·P + 0,29·C` (2681 días de 1988–2026, ±33 cm).
    El desfase `F_eq − F` mide cuánto le falta subir o bajar a Formosa.
 2. **Tendencias** de 1, 3 y 7 días en las tres escalas y aceleración de Pilcomayo.
+   **Asunción** (pocos km aguas arriba de Pilcomayo): altura, variación de 1, 3 y 7 días y desfase
+   de Pilcomayo con su equilibrio con Asunción (`P ≈ 0,46 + 0,99·A` en días estables). Si en la
+   corrida todavía no está la lectura de hoy, se usa la de ayer (el modelo se entrena con la serie
+   desplazada un día) y, si tampoco está, el modelo sin Asunción; lo que se usó queda en `asuncion`
+   de `salida/pronostico.json`.
 3. **Lluvias** acumuladas 3–30 días en cuatro zonas y lluvia pronosticada a 3 y 7 días.
 4. Un modelo por horizonte (cambio `F(t+k) − F(t)`), promedio de Ridge y gradient boosting,
    con más peso en aguas altas. Se entrena con 1988–2026: los años 1988–2005 salen de
@@ -66,8 +72,13 @@ los demás desde 1988), RMSE en aguas altas:
 |---|---|---|
 | 1 día | 2 cm | 5 cm |
 | 3 días | 5 cm | 15 cm |
-| 7 días | 10 cm | 34 cm |
-| 14 días | 21 cm | 64 cm |
+| 7 días | 9 cm | 34 cm |
+| 14 días | 19 cm | 64 cm |
+
+Asunción observada (`experimento_asuncion.py`, mismos casos con y sin ella): RMSE general a 7 días
+20,6 → 19,2 cm y a 14 días 38,7 → 36,9 cm; con Formosa > 7,8 m, 10,6 → 9,5 cm a 7 días y
+20,2 → 18,5 cm a 14 días. Mejora en 18 de los 20 años a 7 y 14 días; con la lectura de ayer
+queda más o menos la mitad de la mejora (10,1 cm a 7 días con Formosa > 7,8 m).
 
 En crecidas rápidas (Pilcomayo > 6 m subiendo > 30 cm en 3 días, 18 casos) subestima
 ~10 cm a 7 días y ~32 cm a 14 días.
