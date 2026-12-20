@@ -29,7 +29,7 @@ e `historial.csv` (una fila por corrida, para medir el acierto a posteriori).
 | Lluvia pronosticada en los 7 puntos (promedio GFS + ECMWF, 16 días, actualizada en cada corrida); también completa los días hasta hoy sin lluvia medida | Open-Meteo | api.open-meteo.com |
 | Lluvia pronosticada por el WRF 4 km del SMN (72 h, corridas 00/06/12/18 UTC): entra en el promedio de hoy y los 2 días siguientes; se lee solo el bloque de lluvia de cada salida horaria (necesita `h5py`) | SMN, datos abiertos en AWS | smn-ar-wrf.s3.amazonaws.com |
 | Respaldo de la lluvia pronosticada: GFS por cuenca | INA, series areales | alerta.ina.gob.ar |
-| Pronóstico experimental de Asunción (solo se archiva, no entra en el modelo) | B. Pereira y A. Wema, modelo GR4J | bpereirapy.github.io |
+| Pronóstico experimental de Asunción (solo se archiva, no entra en el modelo) | B. A. Pereira Zelaya y A. Wehrle Martínez (PEISA), modelo GR4J | bpereirapy.github.io |
 
 Ceros de escala: Pilcomayo 52,29 m IGN (tabla INA), Corrientes 42,39 m IGN (base INA),
 Formosa 47,30 m IGN provisional (a confirmar con el INA). El modelo no los necesita:

@@ -405,7 +405,7 @@ def lluvia_smn_wrf():
     return out
 
 
-# Pronóstico experimental de Asunción (modelo GR4J, B. Pereira y A. Wema): 60 días con percentiles.
+# Pronóstico experimental de Asunción (modelo GR4J, B. A. Pereira Zelaya y A. Wehrle Martínez): 60 días con percentiles.
 # No tiene API: los datos van dentro del gráfico Plotly de cada informe. Se archiva cada emisión en
 # salida/asuncion_archivo/AAAA-MM-DD.json para medir su acierto antes de usarlo en el modelo
 # (ver /metodo/: Pilcomayo(t) ≈ Asunción(t−1) + 0,69 m). Todavía NO entra en el pronóstico.
