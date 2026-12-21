@@ -11,6 +11,10 @@ DMH-DINAC), pero esa red no es pública en la API a5 del INA.
 
 Uso: python asuncion_dmh.py   -> historia/asuncion_dmh.csv (fecha, A)
 
+El mismo script baja las otras escalas de la DMH aguas arriba (ver ESTACIONES):
+     python asuncion_dmh.py concepcion   -> historia/concepcion_dmh.csv (fecha, Co)
+     python asuncion_dmh.py vallemi      -> historia/vallemi_dmh.csv (fecha, V)
+
 No se corre en cada pronóstico: la serie queda fija en historia/ y cada corrida agrega solo los
 últimos 15 días (página 1) con datos.asuncion_observada().
 """
@@ -24,7 +28,25 @@ from pathlib import Path
 BASE = Path(__file__).parent
 DATA = BASE / "data"
 CACHE = DATA / "asuncion_dmh_paginas"
-URL = "https://www.meteorologia.gov.py/nivel-rio/vermas_convencional.php?code=2000086218&page={}"
+URL_BASE = "https://www.meteorologia.gov.py/nivel-rio/vermas_convencional.php?code={}&page={{}}"
+URL = URL_BASE.format("2000086218")
+# nombre: (código DMH, columna, archivo en historia/)
+ESTACIONES = {
+    "asuncion": ("2000086218", "A", "asuncion_dmh.csv"),
+    "concepcion": ("2000086134", "Co", "concepcion_dmh.csv"),  # ~4 días aguas arriba de Asunción
+    "vallemi": ("2000086088", "V", "vallemi_dmh.csv"),         # ~1 día aguas arriba de Concepción
+}
+
+
+def usar(nombre):
+    """Apunta URL, caché y archivo de salida a otra estación de ESTACIONES."""
+    global URL, CACHE, COLUMNA, ARCHIVO
+    code, COLUMNA, ARCHIVO = ESTACIONES[nombre]
+    URL = URL_BASE.format(code)
+    CACHE = DATA / ("asuncion_dmh_paginas" if nombre == "asuncion" else f"{nombre}_dmh_paginas")
+
+
+COLUMNA, ARCHIVO = "A", "asuncion_dmh.csv"
 FILA = re.compile(r"<td class=\"text-center\"><span>(\d\d-\d\d-\d{4})</span></td>"
                   r"<td class=\"text-center\"><span>(-?[\d.]+)m</span></td>")
 
@@ -86,14 +108,17 @@ def armar():
             if linea and not linea.startswith("#"):
                 d, v = linea.split(",")
                 filas.append((pd.to_datetime(d, format="%d-%m-%Y"), float(v)))
-    s = pd.DataFrame(filas, columns=["fecha", "A"]).drop_duplicates("fecha", keep="first")
+    s = pd.DataFrame(filas, columns=["fecha", COLUMNA]).drop_duplicates("fecha", keep="first")
     s = s.set_index("fecha").sort_index()
-    s.to_csv(BASE / "historia" / "asuncion_dmh.csv", float_format="%.2f")
-    print(f"Asunción DMH: {len(s)} días, {s.index.min().date()} a {s.index.max().date()}")
+    s.to_csv(BASE / "historia" / ARCHIVO, float_format="%.2f")
+    print(f"{ARCHIVO}: {len(s)} días, {s.index.min().date()} a {s.index.max().date()}")
     return s
 
 
 if __name__ == "__main__":
+    for a in sys.argv[1:]:
+        if a in ESTACIONES:
+            usar(a)
     if "--armar" in sys.argv:
         armar()
     else:

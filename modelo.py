@@ -230,6 +230,40 @@ def _asuncion():
     return a.interpolate(limit=3, limit_area="inside")  # huecos cortos de lectura
 
 
+# Altura diaria OBSERVADA en Concepción (Paraguay), ~4 días aguas arriba de Asunción y ~7 de
+# Formosa: historia/concepcion_dmh.csv (DMH, 1985-2026, ver asuncion_dmh.py) + los últimos 15
+# días que datos.arriba_observada() agrega en salida/arriba_observada.csv (con Vallemí, que solo
+# se archiva). Entran la subida de 3 y 7 días (COLS_CONCEPCION). Validación 2006-2025
+# (experimento_concepcion.py), comparando año por año los errores con y sin Concepción: a 7 y 14
+# días mejora en general con significancia (p < 0,01; mejora en 14 y 17 de 20 años); en aguas
+# altas (7 años) no hay diferencia significativa ni a favor ni en contra.
+CONCEPCION_HISTORIA = Path(__file__).parent / "historia" / "concepcion_dmh.csv"
+ARRIBA_DIARIA = Path(__file__).parent / "salida" / "arriba_observada.csv"
+USAR_CONCEPCION = True
+
+
+def limpiar_escala(s, tope=0.5):
+    """Saca lecturas sueltas que se apartan más de `tope` m de la mediana de 7 días (errores de
+    carga como 2,58 -> 4,98 -> 2,6 m) y completa huecos de hasta 3 días."""
+    med = s.rolling(7, center=True, min_periods=3).median()
+    return s.where((s - med).abs() <= tope).interpolate(limit=3, limit_area="inside")
+
+
+def _concepcion():
+    partes = []
+    if CONCEPCION_HISTORIA.exists():
+        partes.append(pd.read_csv(CONCEPCION_HISTORIA, index_col=0, parse_dates=True)["Co"])
+    if ARRIBA_DIARIA.exists():
+        d = pd.read_csv(ARRIBA_DIARIA, index_col=0, parse_dates=True)
+        if "Co" in d:
+            partes.append(d["Co"])
+    if not partes:
+        return None
+    c = pd.concat(partes).dropna()
+    c = c[~c.index.duplicated(keep="last")].sort_index().asfreq("D")
+    return limpiar_escala(c)
+
+
 def cargar():
     df = pd.concat({"F": _altura(57), "P": _altura(55), "C": _altura(19)}, axis=1, sort=True).asfreq("D")
     df = df.interpolate(limit=3)  # huecos cortos de lectura
@@ -242,6 +276,9 @@ def cargar():
     a = _asuncion() if USAR_ASUNCION else None
     if a is not None:
         df["A"] = a.reindex(df.index)
+    co = _concepcion() if USAR_CONCEPCION else None
+    if co is not None:
+        df["Co"] = co.reindex(df.index)
     return df
 
 
@@ -367,6 +404,11 @@ def variables(df, eq, eqA=None):
             X[f"dA{n}"] = df.A - df.A.shift(n)
         eqA = ajustar_equilibrio_AP(df) if eqA is None else eqA
         X["desfase_AP"] = eqA[0] + eqA[1] * df.A - df.P
+    if "Co" in df:
+        # Concepción (~4 días aguas arriba de Asunción): solo sus subidas (el nivel y la diferencia
+        # con Asunción empeoraban en aguas altas, ver experimento_concepcion.py)
+        for n in (3, 7):
+            X[f"dCo{n}"] = df.Co - df.Co.shift(n)
     X["dP1_lag1"] = X.dP1.shift(1)
     X["acel_P"] = X.dP1 - X.dP1.shift(3)
     X["desfase_x_dP3"] = X.desfase * X.dP3
@@ -564,3 +606,4 @@ COLS_ALTURAS = ["desfase", "F", "P", "C", "dP1", "dP3", "dP7", "dF1", "dF3", "dF
 COLS_LLUVIA_PASADA = [f"r{n}_{g}" for g in GRUPOS_LLUVIA for n in (3, 7, 15, 30)]
 COLS_LLUVIA_FUTURA = [f"rf{n}_{g}" for g in GFS_GRUPOS for n in (3, 7)]
 COLS_ASUNCION = ["A", "dA1", "dA3", "dA7", "desfase_AP"]
+COLS_CONCEPCION = ["dCo3", "dCo7"]
