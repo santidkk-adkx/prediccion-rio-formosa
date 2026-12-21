@@ -240,16 +240,25 @@ def _esc(t):
     return (t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
 
 
-def linea_1983(r):
-    c = next((x for x in r["refs"] if x["id"] == "c83"), None)
+# Alturas que se destacan arriba de todo, con su probabilidad de superarlas: (id, nombre)
+DESTACADAS = [("c83", "Crecida del 83"), ("defensa", "Coronamiento de la defensa")]
+
+
+def linea_destacada(r, rid, nombre):
+    c = next((x for x in r["refs"] if x["id"] == rid and x["altura"] is not None), None)
     if not c:
         return ""
     if c["ya_superada"]:
-        return f'<p class="p83">El río ya superó la crecida del 83 ({_m(c["altura"])} m).</p>'
+        return f'<p class="p83">El río ya superó: {nombre.lower()} ({_m(c["altura"])} m).</p>'
     if not c["prob"]:
         return ""
-    return (f'<p class="p83">Crecida del 83 ({_m(c["altura"])} m): probabilidad de superarla '
+    return (f'<p class="p83">{nombre} ({_m(c["altura"])} m): probabilidad de superar esa altura '
             f'en 7 días <b>{pct(c["prob"]["7"])}</b> y en 2 semanas <b>{pct(c["prob"]["14"])}</b>.</p>')
+
+
+def linea_1983(r):
+    """Líneas destacadas: crecida del 83 y coronamiento de la defensa."""
+    return "".join(linea_destacada(r, rid, nombre) for rid, nombre in DESTACADAS)
 
 
 def items_referencias(r):
@@ -310,10 +319,12 @@ def html(s, path, r):
     titulo = f"Pronóstico no oficial · Río Paraguay en Formosa: {_m(r['f0'])} m"
     fechas = (_dm(pk["fecha"]) if pk["desde"] == pk["hasta"] else f"{_dm(pk['desde'])}–{_dm(pk['hasta'])}")
     c83 = next((x for x in r["refs"] if x["id"] == "c83" and x["prob"]), None)
+    dfn = next((x for x in r["refs"] if x["id"] == "defensa" and x["prob"]), None)
     desc = ("Estimación personal, no oficial · " + ((r["comp"]["corto"] + " · ") if r.get("comp") else "")
             + f"Mañana {_m(m['central'])} m · pico {_m(pk['bajo'])}–{_m(pk['alto'])} m "
             + f"({fechas}{' o después' if pk['abierto'] else ''})"
-            + (f" · superar 1983 en 2 semanas: {pct(c83['prob']['14'])}" if c83 else ""))
+            + (f" · superar 1983 en 2 semanas: {pct(c83['prob']['14'])}" if c83 else "")
+            + (f" · superar la defensa: {pct(dfn['prob']['14'])}" if dfn else ""))
     version = s["generado"].replace(":", "").replace("-", "")
 
     pagina = PLANTILLA
@@ -412,9 +423,15 @@ def tarjeta(s, path, r):
     g.set_axisbelow(True)
     fig.text(0.62, 0.79, "Últimos 15 días y próximas 2 semanas", fontsize=15, color="#3d3d3d")
     c83 = next((x for x in r["refs"] if x["id"] == "c83"), None)
+    dfn = next((x for x in r["refs"] if x["id"] == "defensa"), None)
+    textos = []
     if c83 and c83["prob"]:
-        fig.text(0.62, 0.045, f"Superar 1983 en 2 semanas: {pct(c83['prob']['14'])}",
-                 fontsize=16, weight="bold", color="#3d3d3d")
+        textos.append(f"1983 {pct(c83['prob']['14'])}")
+    if dfn and dfn["prob"]:
+        textos.append(f"defensa {pct(dfn['prob']['14'])}")
+    if textos:
+        fig.text(0.62, 0.065, "Superar en 2 semanas:", fontsize=15, color="#3d3d3d")
+        fig.text(0.62, 0.02, " · ".join(textos), fontsize=16, weight="bold", color="#3d3d3d")
     fig.savefig(path, dpi=100)
     plt.close(fig)
 
