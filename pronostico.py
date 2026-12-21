@@ -66,6 +66,27 @@ def con_asuncion(df, hoy):
                        "ultima_lectura": None if ult is None else ult.date().isoformat()}
 
 
+def con_concepcion(df, hoy, cols):
+    """Igual que con_asuncion() para Concepción (Co): suma la subida de 3 y 7 días si están las
+    lecturas de hoy (o de ayer, con la serie desplazada un día) y las de 3 y 7 días antes; si no,
+    sigue sin Concepción. Cambia df (columna Co) y devuelve (columnas, estado)."""
+    if "Co" not in df:
+        return cols, {"usada": False, "motivo": "sin serie de Concepción"}
+    c = df.Co
+    for retraso in (0, 1):
+        dia = hoy - pd.Timedelta(days=retraso)
+        dias = [dia - pd.Timedelta(days=n) for n in (0, 3, 7)]
+        if all(d in c.index and pd.notna(c[d]) for d in dias):
+            if retraso:
+                df["Co"] = c.shift(retraso)
+            return cols + M.COLS_CONCEPCION, {"usada": True, "fecha_lectura": dia.date().isoformat(),
+                                              "altura": float(c[dia]), "retraso_dias": retraso}
+    ult = c.last_valid_index()
+    df.drop(columns="Co", inplace=True)
+    return cols, {"usada": False, "motivo": "falta la lectura de hoy y de ayer",
+                  "ultima_lectura": None if ult is None else ult.date().isoformat()}
+
+
 def validacion(df, cols=COLS_BASE):
     v = M.validar(df, cols, horizontes=M.HORIZONTES, años=AÑOS_VALIDACION)
     return v, M.resumen_validacion(v[v.k.isin([1, 3, 5, 7, 10, 14])])
@@ -164,6 +185,10 @@ def main():
             datos.asuncion_observada()
         except Exception as e:
             print("altura observada de Asunción (DMH) no disponible:", e)
+        try:
+            datos.arriba_observada()
+        except Exception as e:
+            print("Concepción y Vallemí (DMH) no disponibles (se sigue sin Concepción):", e)
 
     SALIDA.mkdir(exist_ok=True)
     df = M.cargar()
@@ -179,6 +204,8 @@ def main():
 
     cols, asuncion = con_asuncion(df, hoy)
     print("Asunción observada:", asuncion)
+    cols, concepcion = con_concepcion(df, hoy, cols)
+    print("Concepción observada:", concepcion)
 
     eq, eq_rmse, eq_n = M.ajustar_equilibrio(df)
     X = M.variables(df, eq)
@@ -260,6 +287,7 @@ def main():
         "ultimo_dato": hoy.date().isoformat(),
         "actual": {k: float(df.loc[hoy, k]) for k in ("F", "P", "C")},
         "asuncion": asuncion,
+        "concepcion": concepcion,
         "niveles": M.NIVELES,
         "equilibrio": {"a": eq[0], "b": eq[1], "c": eq[2], "rmse": eq_rmse, "n_dias": eq_n,
                        "F_eq_hoy": round(eq[0] + eq[1] * df.P[hoy] + eq[2] * df.C[hoy], 2)},
