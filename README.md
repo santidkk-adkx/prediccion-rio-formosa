@@ -31,6 +31,7 @@ e `historial.csv` (una fila por corrida, para medir el acierto a posteriori).
 | Lluvia pronosticada por el WRF 4 km del SMN (72 h, corridas 00/06/12/18 UTC): entra en el promedio de hoy y los 2 días siguientes; se lee solo el bloque de lluvia de cada salida horaria (necesita `h5py`) | SMN, datos abiertos en AWS | smn-ar-wrf.s3.amazonaws.com |
 | Respaldo de la lluvia pronosticada: GFS por cuenca | INA, series areales | alerta.ina.gob.ar |
 | Altura diaria observada en el puerto de Asunción: serie 1904–2026 fija en `historia/asuncion_dmh.csv` (`asuncion_dmh.py`, 44.881 días) y los últimos 15 días en cada corrida, guardados en `salida/asuncion_observada.csv` | Dirección de Meteorología e Hidrología del Paraguay (datos de la Armada y la ANNP) | meteorologia.gov.py |
+| Altura diaria observada en Concepción y Vallemí (Paraguay): series 1985–2026 fijas en `historia/concepcion_dmh.csv` y `historia/vallemi_dmh.csv` (`python3 asuncion_dmh.py concepcion`, `... vallemi`) y los últimos 15 días en cada corrida, en `salida/arriba_observada.csv`. Vallemí solo se archiva | Dirección de Meteorología e Hidrología del Paraguay | meteorologia.gov.py |
 | Pronóstico experimental de Asunción (se archiva; no entra en el modelo, solo la altura observada que trae cada informe, igual a la de la DMH) | B. A. Pereira Zelaya y A. Wehrle Martínez (PEISA), modelo GR4J | bpereirapy.github.io |
 
 Ceros de escala: Pilcomayo 52,29 m IGN (tabla INA), Corrientes 42,39 m IGN (base INA),
@@ -47,6 +48,9 @@ trabaja en la escala de cada puerto.
    corrida todavía no está la lectura de hoy, se usa la de ayer (el modelo se entrena con la serie
    desplazada un día) y, si tampoco está, el modelo sin Asunción; lo que se usó queda en `asuncion`
    de `salida/pronostico.json`.
+   **Concepción** (~4 días aguas arriba de Asunción, ~7 de Formosa): subida de 3 y 7 días
+   (`modelo.COLS_CONCEPCION`). Si falta la lectura de hoy, la de ayer; si tampoco, sin Concepción
+   (`concepcion` en `salida/pronostico.json`).
 3. **Lluvias** acumuladas 3–30 días en cuatro zonas y lluvia pronosticada a 3 y 7 días.
 4. Un modelo por horizonte (cambio `F(t+k) − F(t)`), promedio de Ridge y gradient boosting,
    con más peso en aguas altas. Se entrena con 1988–2026: los años 1988–2005 salen de
@@ -80,6 +84,12 @@ Asunción observada (`experimento_asuncion.py`, mismos casos con y sin ella): RM
 20,6 → 19,2 cm y a 14 días 38,7 → 36,9 cm; con Formosa > 7,8 m, 10,6 → 9,5 cm a 7 días y
 20,2 → 18,5 cm a 14 días. Mejora en 18 de los 20 años a 7 y 14 días; con la lectura de ayer
 queda más o menos la mitad de la mejora (10,1 cm a 7 días con Formosa > 7,8 m).
+
+Concepción (`experimento_concepcion.py`, mismos casos con y sin ella, significancia con el año
+como unidad): RMSE general 9,3 → 9,2 cm a 3 días, 19,2 → 18,8 a 7 y 37,0 → 35,8 a 14; mejora en 16,
+15 y 18 de 20 años (t y Wilcoxon p ≤ 0,002). Con Formosa > 6,5 m (7 años) no hay diferencia
+significativa: 9,3 → 9,4 cm a 7 días y 19,0 → 18,2 a 14. Sumar el nivel de Concepción, su
+diferencia con Asunción o Vallemí empeoraba en aguas altas.
 
 En crecidas rápidas (Pilcomayo > 6 m subiendo > 30 cm en 3 días, 18 casos) subestima
 ~10 cm a 7 días y ~32 cm a 14 días.
