@@ -1,6 +1,6 @@
 {
- "generado": "2026-12-21T12:03",
- "altura_hoy": 9.07,
+ "generado": "2026-12-21T17:21",
+ "altura_hoy": 9.06,
  "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
  "referencias": [
   {
@@ -12,8 +12,8 @@
    "ya_superada": false,
    "prob": {
     "3": 0.025,
-    "7": 0.40526628807216836,
-    "14": 0.6875009765594479
+    "7": 0.42631880884837425,
+    "14": 0.7090922313989478
    },
    "fecha_central": "2026-12-29"
   },
@@ -27,7 +27,7 @@
    "prob": {
     "3": 0.025,
     "7": 0.025,
-    "14": 0.4023823752800595
+    "14": 0.40000187499414097
    },
    "fecha_central": null
   }
