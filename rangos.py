@@ -5,7 +5,7 @@ cambio, deja una sola corrida por día y solo los valores centrales).
 
   corrida, ultimo_dato, F_hoy   hora de la corrida (UTC, igual que en historial.csv) y dato de partida
   modelo, codigo                modelo.VERSION y huella de los archivos de CODIGO
-  asuncion, concepcion          días de atraso de la lectura usada (0 o 1); vacío = no se usó
+  asuncion, concepcion, pilar   días de atraso de la lectura usada (0 o 1); vacío = no se usó
   k, fecha                      horizonte en días y día pronosticado
   central, propio, con_ina, ina
   q05 ... q95                   cuantiles del día (q10 y q90 son el rango de la página)
@@ -52,6 +52,7 @@ def filas(s, alturas, modelo, codigo):
         r = {"corrida": s["generado"], "ultimo_dato": s["ultimo_dato"], "F_hoy": s["actual"]["F"],
              "modelo": modelo, "codigo": codigo,
              "asuncion": atraso("asuncion"), "concepcion": atraso("concepcion"),
+             "pilar": atraso("pilar"),
              "k": p["k"], "fecha": p["fecha"], "central": p["central"],
              "propio": p.get("propio"), "con_ina": p.get("con_ina"), "ina": p.get("ina")}
         # las primeras corridas (hasta el 19/12/2026) solo tenían p10 y p90
@@ -72,7 +73,7 @@ def guardar(nuevas, archivo=ARCHIVO):
     if archivo.exists():
         previo = pd.read_csv(archivo, dtype={"codigo": str})
         df = pd.concat([previo[~previo.corrida.isin(df.corrida)], df], ignore_index=True)
-    for c in ("asuncion", "concepcion"):
+    for c in ("asuncion", "concepcion", "pilar"):
         df[c] = df[c].astype("Int64")
     df.sort_values(["corrida", "k"]).to_csv(archivo, index=False)
 

@@ -13,6 +13,7 @@ Uso: python asuncion_dmh.py   -> historia/asuncion_dmh.csv (fecha, A)
 
 El mismo script baja las otras escalas de la DMH aguas arriba (ver ESTACIONES):
      python asuncion_dmh.py concepcion   -> historia/concepcion_dmh.csv (fecha, Co)
+     python asuncion_dmh.py pilar        -> historia/pilar_dmh.csv (fecha, L)
      python asuncion_dmh.py vallemi      -> historia/vallemi_dmh.csv (fecha, V)
 
 No se corre en cada pronóstico: la serie queda fija en historia/ y cada corrida agrega solo los
@@ -35,6 +36,7 @@ ESTACIONES = {
     "asuncion": ("2000086218", "A", "asuncion_dmh.csv"),
     "concepcion": ("2000086134", "Co", "concepcion_dmh.csv"),  # ~4 días aguas arriba de Asunción
     "vallemi": ("2000086088", "V", "vallemi_dmh.csv"),         # ~1 día aguas arriba de Concepción
+    "pilar": ("2000086255", "L", "pilar_dmh.csv"),             # aguas abajo de Formosa
 }
 
 

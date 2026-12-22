@@ -44,7 +44,7 @@ GFS_GRUPOS = {
 }
 # Nombre de la versión del modelo, que rangos.py guarda con cada corrida. Cambiarlo en todo cambio que
 # altere el pronóstico, el rango o las probabilidades, para no mezclar versiones al medir el acierto.
-VERSION = "2026-12-21 concepcion"
+VERSION = "2026-12-22 pilar"
 
 NIVELES = {"alerta": 7.80, "evacuacion": 8.30}
 
@@ -236,7 +236,7 @@ def _asuncion():
 
 # Altura diaria OBSERVADA en Concepción (Paraguay), ~4 días aguas arriba de Asunción y ~7 de
 # Formosa: historia/concepcion_dmh.csv (DMH, 1985-2026, ver asuncion_dmh.py) + los últimos 15
-# días que datos.arriba_observada() agrega en salida/arriba_observada.csv (con Vallemí, que solo
+# días que datos.arriba_observada() agrega en salida/arriba_observada.csv (con Pilar y Vallemí, que solo
 # se archiva). Entran la subida de 3 y 7 días (COLS_CONCEPCION). Validación 2006-2025
 # (experimento_concepcion.py), comparando año por año los errores con y sin Concepción: a 7 y 14
 # días mejora en general con significancia (p < 0,01; mejora en 14 y 17 de 20 años); en aguas
@@ -268,6 +268,30 @@ def _concepcion():
     return limpiar_escala(c)
 
 
+# Altura diaria OBSERVADA en Pilar (Paraguay), aguas abajo de Formosa: historia/pilar_dmh.csv (DMH,
+# 1980-2026, ver asuncion_dmh.py) + los últimos 15 días de salida/arriba_observada.csv. Dice cómo
+# está el río debajo de Formosa (remanso y volumen que ya pasó) mucho más cerca que Corrientes.
+# Entran el nivel, las subidas de 3 y 7 días y el desfase de Formosa con el equilibrio entre
+# Pilcomayo y Pilar (COLS_PILAR). Validación en experimento_pilar.py.
+PILAR_HISTORIA = Path(__file__).parent / "historia" / "pilar_dmh.csv"
+USAR_PILAR = True
+
+
+def _pilar():
+    partes = []
+    if PILAR_HISTORIA.exists():
+        partes.append(pd.read_csv(PILAR_HISTORIA, index_col=0, parse_dates=True)["L"])
+    if ARRIBA_DIARIA.exists():
+        d = pd.read_csv(ARRIBA_DIARIA, index_col=0, parse_dates=True)
+        if "L" in d:
+            partes.append(d["L"])
+    if not partes:
+        return None
+    p = pd.concat(partes).dropna()
+    p = p[~p.index.duplicated(keep="last")].sort_index().asfreq("D")
+    return limpiar_escala(p)
+
+
 def cargar():
     df = pd.concat({"F": _altura(57), "P": _altura(55), "C": _altura(19)}, axis=1, sort=True).asfreq("D")
     df = df.interpolate(limit=3)  # huecos cortos de lectura
@@ -283,6 +307,9 @@ def cargar():
     co = _concepcion() if USAR_CONCEPCION else None
     if co is not None:
         df["Co"] = co.reindex(df.index)
+    pi = _pilar() if USAR_PILAR else None
+    if pi is not None:
+        df["L"] = pi.reindex(df.index)
     return df
 
 
@@ -389,7 +416,7 @@ def lluvia_futura_gfs(hoy):
 
 
 # ---------------------------------------------------------- variables
-def variables(df, eq, eqA=None):
+def variables(df, eq, eqA=None, eqL=None):
     X = pd.DataFrame(index=df.index)
     a, b, c = eq
     X["desfase"] = a + b * df.P + c * df.C - df.F
@@ -413,6 +440,13 @@ def variables(df, eq, eqA=None):
         # con Asunción empeoraban en aguas altas, ver experimento_concepcion.py)
         for n in (3, 7):
             X[f"dCo{n}"] = df.Co - df.Co.shift(n)
+    if "L" in df:
+        # Pilar (aguas abajo de Formosa): nivel, subidas y desfase con F_eq = a + b·P + c·L
+        X["L"] = df.L
+        for n in (3, 7):
+            X[f"dL{n}"] = df.L - df.L.shift(n)
+        eqL = ajustar_equilibrio_PL(df) if eqL is None else eqL
+        X["desfase_PL"] = eqL[0] + eqL[1] * df.P + eqL[2] * df.L - df.F
     X["dP1_lag1"] = X.dP1.shift(1)
     X["acel_P"] = X.dP1 - X.dP1.shift(3)
     X["desfase_x_dP3"] = X.desfase * X.dP3
@@ -446,6 +480,13 @@ def ajustar_equilibrio_AP(df):
     return tuple(np.linalg.lstsq(M_, st.P, rcond=None)[0])
 
 
+def ajustar_equilibrio_PL(df):
+    """Formosa entre Pilcomayo y Pilar, con todos los días: F ≈ a + b·P + c·L."""
+    d = df[["F", "P", "L"]].dropna()
+    M_ = np.c_[np.ones(len(d)), d.P, d.L]
+    return tuple(np.linalg.lstsq(M_, d.F, rcond=None)[0])
+
+
 def _modelos():
     lin = make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-2, 3, 20)))
     gbm = HistGradientBoostingRegressor(max_iter=400, learning_rate=0.04, max_leaf_nodes=15,
@@ -462,7 +503,8 @@ def entrenar(df, columnas, k, hasta=None):
     base = df if hasta is None else df[df.index <= hasta]
     eq, _, _ = ajustar_equilibrio(base)
     eqA = ajustar_equilibrio_AP(base) if "A" in df else None
-    X = variables(df, eq, eqA)[columnas]
+    eqL = ajustar_equilibrio_PL(base) if "L" in df else None
+    X = variables(df, eq, eqA, eqL)[columnas]
     y = df.F.shift(-k) - df.F
     m = X.notna().all(axis=1) & y.notna()
     if hasta is not None:
@@ -492,7 +534,8 @@ def validar(df, columnas, horizontes=(1, 3, 5, 7, 10, 14), años=None):
             eq, _, _ = ajustar_equilibrio(df[train])
             # el equilibrio Pilcomayo-Asunción también se ajusta sin el año de prueba
             eqA = ajustar_equilibrio_AP(df[train]) if "A" in df else None
-            X = variables(df, eq, eqA)[columnas]
+            eqL = ajustar_equilibrio_PL(df[train]) if "L" in df else None
+            X = variables(df, eq, eqA, eqL)[columnas]
             m = X.notna().all(axis=1) & y_all.notna()
             lin, gbm = _modelos()
             w = _pesos(X[m & train])
@@ -548,8 +591,8 @@ def variables_futuro(df, eq, fut):
     }, index=df.index)
 
 
-def matriz(df, eq, columnas, k=None, fut=None, eqA=None):
-    X = variables(df, eq, eqA)[columnas]
+def matriz(df, eq, columnas, k=None, fut=None, eqA=None, eqL=None):
+    X = variables(df, eq, eqA, eqL)[columnas]
     if k is not None:
         fut = futuro_observado(df, k) if fut is None else fut
         X = X.join(variables_futuro(df, eq, fut))
@@ -582,7 +625,8 @@ def validar_fut(df, columnas, horizontes=(1, 3, 5, 7), ruido_dia=0.0, seed=0):
             train = ~test & (df.index.year != 2026)
             eq, _, _ = ajustar_equilibrio(df[train])
             eqA = ajustar_equilibrio_AP(df[train]) if "A" in df else None
-            X = matriz(df, eq, columnas, k, eqA=eqA)
+            eqL = ajustar_equilibrio_PL(df[train]) if "L" in df else None
+            X = matriz(df, eq, columnas, k, eqA=eqA, eqL=eqL)
             m = X.notna().all(axis=1) & y_all.notna()
             lin, gbm = _modelos()
             w = _pesos(X[m & train])
@@ -597,7 +641,7 @@ def validar_fut(df, columnas, horizontes=(1, 3, 5, 7), ruido_dia=0.0, seed=0):
                 fut["P_k"] += e[:, 0]
                 fut["C_k"] += e[:, 1]
                 fut["P_media"] += e[:, 0] / 2
-            Xt = variables(df, eq, eqA)[columnas][mt].join(variables_futuro(df[mt], eq, fut))
+            Xt = variables(df, eq, eqA, eqL)[columnas][mt].join(variables_futuro(df[mt], eq, fut))
             p, pl, pg = predecir((lin, gbm), Xt)
             filas.append(pd.DataFrame({"k": k, "año": yr, "real": y_all[mt], "ens": p, "lin": pl,
                                        "gbm": pg, "pers": 0.0, "F": df.F[mt], "P": df.P[mt]},
@@ -611,3 +655,4 @@ COLS_LLUVIA_PASADA = [f"r{n}_{g}" for g in GRUPOS_LLUVIA for n in (3, 7, 15, 30)
 COLS_LLUVIA_FUTURA = [f"rf{n}_{g}" for g in GFS_GRUPOS for n in (3, 7)]
 COLS_ASUNCION = ["A", "dA1", "dA3", "dA7", "desfase_AP"]
 COLS_CONCEPCION = ["dCo3", "dCo7"]
+COLS_PILAR = ["L", "dL3", "dL7", "desfase_PL"]
