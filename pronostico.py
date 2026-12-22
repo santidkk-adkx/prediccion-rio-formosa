@@ -2,7 +2,8 @@
 
 Uso: python3 pronostico.py [--sin-descarga]
 Salidas: salida/pronostico.json, salida/pronostico.png, salida/index.html,
-         salida/historial.csv (una fila por corrida, para seguir el acierto)
+         salida/historial.csv (una fila por día de dato, para seguir el acierto),
+         salida/rangos_archivo.csv (rango y probabilidades de cada corrida, ver rangos.py)
 """
 import json
 import sys
@@ -284,6 +285,7 @@ def main():
     obs = df.loc[hoy - pd.Timedelta(days=75):hoy, ["F", "P", "C"]].round(2)
     salida = {
         "generado": datetime.now().isoformat(timespec="minutes"),
+        "modelo": M.VERSION,
         "ultimo_dato": hoy.date().isoformat(),
         "actual": {k: float(df.loc[hoy, k]) for k in ("F", "P", "C")},
         "asuncion": asuncion,
@@ -345,6 +347,12 @@ def main():
     if len(previo):
         previo = previo[previo.ultimo_dato != salida["ultimo_dato"]]
     pd.concat([previo, pd.DataFrame([fila])], ignore_index=True).to_csv(hist, index=False)
+
+    try:
+        import rangos
+        rangos.archivar(salida)
+    except Exception as e:
+        print("no se pudo archivar el rango de la corrida:", e)
 
     import familia
     import grafico
