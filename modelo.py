@@ -42,6 +42,10 @@ GFS_GRUPOS = {
     "local": ["margen_der_pilcomayo_bermejo"],
     "cercano": ["chaco_concepcion_asuncion", "jejui", "manduvira_piribebuy"],
 }
+# Nombre de la versión del modelo, que rangos.py guarda con cada corrida. Cambiarlo en todo cambio que
+# altere el pronóstico, el rango o las probabilidades, para no mezclar versiones al medir el acierto.
+VERSION = "2026-12-21 concepcion"
+
 NIVELES = {"alerta": 7.80, "evacuacion": 8.30}
 
 
