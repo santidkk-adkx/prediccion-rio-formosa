@@ -44,7 +44,7 @@ GFS_GRUPOS = {
 }
 # Nombre de la versión del modelo, que rangos.py guarda con cada corrida. Cambiarlo en todo cambio que
 # altere el pronóstico, el rango o las probabilidades, para no mezclar versiones al medir el acierto.
-VERSION = "2026-12-22 pilar"
+VERSION = "2026-12-22 lluvia futura"
 
 NIVELES = {"alerta": 7.80, "evacuacion": 8.30}
 
@@ -458,7 +458,9 @@ def variables(df, eq, eqA=None, eqL=None):
     for g in GFS_GRUPOS:
         r = df["r_" + g]
         for n in (3, 7):
-            X[f"rf{n}_{g}"] = r[::-1].rolling(n, min_periods=n).sum()[::-1].shift(-n)
+            # días t+1 a t+n, los mismos que carga lluvia_futura_gfs en operación (la suma invertida
+            # en t+1 ya cubre t+1..t+n; con shift(-n) quedaba corrida n−1 días)
+            X[f"rf{n}_{g}"] = r[::-1].rolling(n, min_periods=n).sum()[::-1].shift(-1)
     X["doy_s"] = np.sin(2 * np.pi * df.index.dayofyear / 365.25)
     X["doy_c"] = np.cos(2 * np.pi * df.index.dayofyear / 365.25)
     return X
