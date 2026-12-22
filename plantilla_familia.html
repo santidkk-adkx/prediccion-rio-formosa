@@ -64,7 +64,14 @@ dt{font-weight:700;white-space:nowrap}
 dd{margin:0;color:var(--tinta2)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 .p83{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#f3f5f8;font-size:15px;line-height:1.45;color:var(--tinta2)}
-.p83 b{color:var(--tinta);white-space:nowrap}
+.p83 b{color:var(--tinta)}
+.p83 ul,.cat ul{margin:6px 0 0;padding-left:18px}
+.p83 li,.cat li{margin-top:4px}
+.cat{margin-top:14px;padding:16px 18px;border-radius:16px;background:#fdeceb;border-left:5px solid #8e1b1c;font-size:15px;line-height:1.45}
+.cat .ct{font-size:18px;color:#8e1b1c}
+.cat p{margin:6px 0 0}
+.cat a{color:inherit}
+.cat .cf{font-size:12px;color:var(--tinta2)}
 ul.refs{list-style:none;margin:6px 0 0;padding:0}
 ul.refs li{padding:12px 0;border-top:1px solid var(--linea)}
 ul.refs li:first-child{border-top:0}
@@ -102,6 +109,7 @@ footer a{color:var(--tinta2)}
   <p class="frase">__FRASE__</p>
   __P83__
 </section>
+__CATEURA__
 
 <div class="tiles">
   <div class="tile"><small>Mañana</small><b>__MANANA__ m</b><em>__MANANA_RNG__</em></div>
@@ -141,8 +149,7 @@ __FILAS__
 <section class="carta" aria-label="Qué significa cada nivel">
   <h2>Qué significa cada nivel</h2>
   <dl>
-    <dt><span class="sw" style="background:#fbb315"></span>__ALERTA__ m</dt><dd>Alerta: el río está alto y hay que estar atentos.</dd>
-    <dt><span class="sw" style="background:#dc3c3d"></span>__EVAC__ m</dt><dd>Evacuación: empiezan las evacuaciones en las zonas bajas.</dd>
+    __NIVELES__
   </dl>
 </section>
 
@@ -186,7 +193,7 @@ function dibujar(){
   const vals = pts.flatMap(p => [p.v, p.a ?? p.v, p.b ?? p.v]);
   const vis = REFS;
   const lo = Math.floor((Math.min(...vals, ...vis.map(r => r.v)) - 0.2)*2)/2;
-  const hi = Math.ceil(Math.max(NIV.evacuacion + 0.15, ...vals, ...vis.map(r => r.v + 0.15))*2)/2;
+  const hi = Math.ceil(Math.max(...vals, ...vis.map(r => r.v + 0.15))*2)/2;
   const x = i => L + (W-L-R) * i/(n-1);
   const y = v => T + (H-T-B) * (hi - v)/(hi - lo);
   const ns = "http://www.w3.org/2000/svg";
@@ -196,10 +203,11 @@ function dibujar(){
     s += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e7e7e7"/>`;
     s += `<text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="#5c5c5c">${v.toFixed(paso<1?1:0).replace(".",",")}</text>`;
   }
-  // zona por encima de evacuación, apenas teñida
-  s += `<rect x="${L}" y="${y(hi)}" width="${W-L-R}" height="${y(NIV.evacuacion)-y(hi)}" fill="#dc3c3d" fill-opacity=".05"/>`;
+  // con el río por encima de 8,30 m, alerta y evacuación ya quedaron atrás: solo los próximos riesgos
+  const bajas = D.obs[D.obs.length-1].v < NIV.evacuacion;
+  if (bajas) s += `<rect x="${L}" y="${y(hi)}" width="${W-L-R}" height="${y(NIV.evacuacion)-y(hi)}" fill="#dc3c3d" fill-opacity=".05"/>`;
   // líneas de referencia; las etiquetas se corren para no pisarse (de arriba hacia abajo)
-  const ref = [[NIV.alerta,"#a06d00","Alerta",""],[NIV.evacuacion,"#dc3c3d","Evacuación",""]]
+  const ref = (bajas ? [[NIV.alerta,"#a06d00","Alerta",""],[NIV.evacuacion,"#dc3c3d","Evacuación",""]] : [])
     .concat(vis.map(r => [r.v, r.c, (r.e ? "≈ " : "") + r.n, r.e ? "2 4" : "6 4"]))
     .sort((a, b) => b[0] - a[0]);
   let yAnt = -1e9;
@@ -237,7 +245,7 @@ function dibujar(){
     cur.setAttribute("visibility","visible");
     caja.querySelector("#cl").setAttribute("x1", x(i)); caja.querySelector("#cl").setAttribute("x2", x(i));
     caja.querySelector("#cc").setAttribute("cx", x(i)); caja.querySelector("#cc").setAttribute("cy", y(p.v));
-    const est = p.v >= NIV.evacuacion ? "por encima de evacuación" : p.v >= NIV.alerta ? "en alerta" : "normal";
+    const est = (D.est.find(e => p.v >= e[0]) || [0, "normal"])[1];
     tip.innerHTML = p.tipo === "obs"
       ? `<b>${fd(p.f).t}${i===iHoy?" (hoy)":""}: ${m(p.v)} m</b> medido · ${est}`
       : `<b>${fd(p.f).t}: ${m(p.v)} m</b> pronóstico · podría estar entre ${m(p.a)} y ${m(p.b)} m · ${est}`;

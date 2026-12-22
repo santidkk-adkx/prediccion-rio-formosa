@@ -147,7 +147,7 @@ Herramienta de seguimiento personal, no aviso oficial.
 
 ## Página para compartir (`publico/`)
 
-`familia.py` genera una versión simple, pensada para el celular: semáforo, tres números (mañana, en una semana, pico esperado con su rango y fechas), probabilidad de superar la crecida de 1983, gráfico táctil con cuatro líneas fijas (alerta, evacuación, crecida de 1983 y defensa de la ciudad), referencias con su probabilidad de superarlas y lista día por día. También genera `tarjeta.png`, la vista previa que muestra WhatsApp al pegar el link. Se publica en un repo público aparte con GitHub Pages; la dirección se configura en `URL_PUBLICA`.
+`familia.py` genera una versión simple, pensada para el celular: semáforo, tres números (mañana, en una semana, pico esperado con su rango y fechas), probabilidad de superar la crecida de 1983, gráfico táctil con las líneas de la crecida de 1983 y la defensa de la ciudad (y las de alerta y evacuación, solo con el río por debajo de 8,30 m), referencias con su probabilidad de superarlas y lista día por día. También genera `tarjeta.png`, la vista previa que muestra WhatsApp al pegar el link. Se publica en un repo público aparte con GitHub Pages; la dirección se configura en `URL_PUBLICA`.
 
 ### Referencias (`referencias.json`)
 
@@ -157,6 +157,8 @@ de 2026 hablan de "cota 12"; va la cifra oficial más baja, por prudencia).
 **No entran en el modelo ni en el pronóstico**: solo se muestran. Para cada una la página da la
 probabilidad aproximada de superarla en 3, 7 y 14 días (la mayor de las probabilidades diarias,
 interpoladas entre los cuantiles). `familia.generar` deja el cálculo en `publico/referencias.json`.
+
+**Cateura** (`cateura.py`): aviso sobre los lixiviados del vertedero de Asunción. Queda oculto salvo que la altura observada en Asunción llegue a 9,90 m (base de las piletas) o que se cargue un derrame confirmado en `DERRAME_CONFIRMADO`. Informa cuándo llegaría el agua a Formosa, qué traería y cuánto; los supuestos están en ese archivo.
 
 Criterio: solo van alturas con fuente confiable y sin mucha dispersión entre fuentes; un dato dudoso
 se saca en vez de mostrarlo con advertencias. Por eso se sacaron (dic 2026):

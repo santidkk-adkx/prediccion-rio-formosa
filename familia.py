@@ -11,6 +11,8 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
+import cateura
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
@@ -39,7 +41,10 @@ AZUL = "#257de0"
 ESTADOS = {  # estado: (color, color del texto sobre el color, icono, etiqueta)
     "normal": ("#0aac23", "#ffffff", "✓", "Normal"),
     "alerta": ("#fbb315", "#0b0b0b", "!", "Alerta"),
-    "evacuacion": ("#dc3c3d", "#ffffff", "!", "Evacuación"),
+    # por encima de 8,30 m la marca de evacuación ya pasó: el estado sigue por los próximos riesgos
+    "evacuacion": ("#dc3c3d", "#ffffff", "!", "Muy alto"),
+    "c83": ("#8e1b1c", "#ffffff", "!", "Supera la de 1983"),
+    "defensa": ("#4a0d2b", "#ffffff", "!", "Supera la defensa"),
 }
 
 
@@ -129,7 +134,15 @@ def _pico_de(pron):
             "abierto": meseta[-1]["k"] == pron[-1]["k"]}
 
 
+def _altura_ref(rid):
+    return next((x["altura"] for x in REFERENCIAS if x["id"] == rid and x["altura"] is not None), None)
+
+
 def estado(v, niv):
+    for rid in ("defensa", "c83"):
+        h = _altura_ref(rid)
+        if h is not None and v >= h:
+            return rid
     if v >= niv["evacuacion"]:
         return "evacuacion"
     if v >= niv["alerta"]:
@@ -158,6 +171,12 @@ def resumen(s):
     cruce = s["cruces"].get("evacuacion_central")
     if f0 < niv["evacuacion"] and cruce:
         partes.append(f"supere la cota de evacuación ({_m(niv['evacuacion'])} m) {_larga(cruce)}")
+    refs = referencias(s, f0)
+    # próximo riesgo que alcanza el pronóstico central (el primero que todavía no se superó)
+    prox = min((x for x in refs if x["fecha_central"]), key=lambda x: x["altura"], default=None)
+    if f0 >= niv["evacuacion"] and prox:
+        nombre = {"c83": "la crecida de 1983", "defensa": "la altura de la defensa"}.get(prox["id"], prox["nombre"])
+        partes.append(f"supere {nombre} ({_m(prox['altura'])} m) {_larga(prox['fecha_central'])}")
     if pk["central"] > f0 + 0.05:
         rango = (f"de entre {_m(pk['bajo'])} y {_m(pk['alto'])} m "
                  f"(lo más probable, unos {_m(pk['central'])} m)")
@@ -172,7 +191,6 @@ def resumen(s):
     else:
         frase = tend + " No se esperan subas importantes en las próximas dos semanas."
 
-    refs = referencias(s, f0)
     gen = datetime.fromisoformat(s["generado"]) - timedelta(hours=3)  # la corrida guarda hora UTC
     return {
         "hoy": hoy["fecha"], "f0": f0, "cambio_cm": cambio, "estado": estado(f0, niv),
@@ -241,24 +259,71 @@ def _esc(t):
 
 
 # Alturas que se destacan arriba de todo, con su probabilidad de superarlas: (id, nombre)
-DESTACADAS = [("c83", "Crecida del 83"), ("defensa", "Coronamiento de la defensa")]
+DESTACADAS = [("c83", "Crecida de 1983"), ("defensa", "Altura de la defensa")]
 
 
 def linea_destacada(r, rid, nombre):
     c = next((x for x in r["refs"] if x["id"] == rid and x["altura"] is not None), None)
     if not c:
         return ""
+    alt = f'<b>{nombre} ({_m(c["altura"])} m)</b>'
     if c["ya_superada"]:
-        return f'<p class="p83">El río ya superó: {nombre.lower()} ({_m(c["altura"])} m).</p>'
+        return f"<li>{alt}: ya superada.</li>"
     if not c["prob"]:
         return ""
-    return (f'<p class="p83">{nombre} ({_m(c["altura"])} m): probabilidad de superar esa altura '
-            f'en 7 días <b>{pct(c["prob"]["7"])}</b> y en 2 semanas <b>{pct(c["prob"]["14"])}</b>.</p>')
+    fecha = (f'el pronóstico más probable la supera el {_corta(c["fecha_central"])}' if c["fecha_central"]
+             else "el pronóstico más probable no llega en 2 semanas")
+    return (f'<li>{alt}: {fecha}. Probabilidad de superarla en 7 días <b>{pct(c["prob"]["7"])}</b> '
+            f'y en 2 semanas <b>{pct(c["prob"]["14"])}</b>.</li>')
 
 
-def linea_1983(r):
-    """Líneas destacadas: crecida del 83 y coronamiento de la defensa."""
-    return "".join(linea_destacada(r, rid, nombre) for rid, nombre in DESTACADAS)
+def proximos_riesgos(r):
+    """Recuadro con las alturas que vienen: crecida de 1983 y coronamiento de la defensa."""
+    filas = "".join(linea_destacada(r, rid, nombre) for rid, nombre in DESTACADAS)
+    return f'<div class="p83"><b>Próximos riesgos</b><ul>{filas}</ul></div>' if filas else ""
+
+
+def _num(v):
+    """Dos cifras significativas, con coma."""
+    return f"{v:.2g}".replace(".", ",")
+
+
+def aviso_cateura(r):
+    """Recuadro de Cateura. Vacío salvo que el río haya llegado a las piletas (ver cateura.py)."""
+    c = r.get("cateura")
+    if not c:
+        return ""
+    if c["nivel"] == "confirmado":
+        f = c["fuente"]
+        titulo = "Derrame de lixiviados en Cateura"
+        que = f'Lo confirmó <a href="{_esc(f["url"])}" target="_blank" rel="noopener">{_esc(f["fuente"])}</a>.'
+    else:
+        titulo = ("El río podría estar entrando a las piletas de Cateura" if c["nivel"] == "supera"
+                  else "El río llegó a las piletas de Cateura")
+        que = (f'En Asunción el río alcanzó {_m(c["altura"])} m, la altura '
+               + ("del borde" if c["nivel"] == "supera" else "de la base")
+               + " de las piletas con líquido de basura (lixiviado). Es un cálculo por alturas: "
+                 "no confirma que haya un derrame.")
+    desde, hasta = c["llega_desde"], c["llega_hasta"]
+    cuando = ("ya pudo haber llegado" if r["hoy"] >= hasta else
+              f"puede llegar entre {_larga(desde)} y {_larga(hasta)}" if r["hoy"] < desde else
+              f"puede estar llegando, hasta {_larga(hasta)}")
+    d0, d1 = c["dilucion"]
+    cr, dqo = c["cromo_mg_l"], c["dqo_mg_l"]
+    miles = lambda n: f"{int(round(n, -2)):,}".replace(",", ".")
+    fuentes = " · ".join(f'<a href="{_esc(u)}" target="_blank" rel="noopener">{_esc(t)}</a>' for t, u in cateura.FUENTES)
+    return (
+        f'<div class="cat" id="cateura" role="alert"><b class="ct">{titulo}</b><p>{que}</p><ul>'
+        f'<li><b>Cuándo llegaría a Formosa:</b> el agua tarda de {_num(c["dias_viaje"][0])} a {_num(c["dias_viaje"][1])} días; {cuando}.</li>'
+        "<li><b>Qué traería:</b> materia orgánica, compuestos de nitrógeno (amonio), sales y metales pesados como cromo.</li>"
+        f"<li><b>Cuánto, si se vaciara toda la pileta</b> (120 millones de litros, dato de 2015): 1 parte de lixiviado cada "
+        f"{miles(d1)} de río si se vuelca en un día y se mezcla bien, o cada {miles(d0)} en el peor caso calculado. Sumaría de "
+        f"{_num(cr[0] * 1000)} a {_num(cr[1] * 1000)} microgramos de cromo por litro (el límite para agua potable es "
+        f"{_num(cateura.CROMO_LIMITE * 1000)}) y de {_num(dqo[0])} a {_num(dqo[1])} mg/L de demanda química de oxígeno. "
+        "No hay datos para calcular amonio, otros metales ni bacterias.</li>"
+        "<li><b>Qué hacer:</b> no tocar ni usar agua del río o de la inundación, que además puede traer cloacas. "
+        "Para el agua de la canilla, seguí los avisos de Aguas de Formosa.</li></ul>"
+        f'<p class="cf">Estimación propia, no oficial. Fuentes: {fuentes}</p></div>')
 
 
 def items_referencias(r):
@@ -298,12 +363,37 @@ def anchos(pron):
     return f"{_m(d[1])} m para mañana, {_m(d[7])} m a 7 días y {_m(d[14])} m a 14 días"
 
 
+def _escalones(niv):
+    """[(estado, altura)] de mayor a menor."""
+    alt = {"alerta": niv["alerta"], "evacuacion": niv["evacuacion"], "c83": _altura_ref("c83"), "defensa": _altura_ref("defensa")}
+    return sorted(((e, h) for e, h in alt.items() if h is not None), key=lambda x: -x[1])
+
+
+SIGNIFICADO = {
+    "alerta": "Alerta: el río está alto y hay que estar atentos.",
+    "evacuacion": "Muy alto: desde esta altura empiezan las evacuaciones en las zonas bajas.",
+    "c83": "Supera la crecida de 1983, la mayor registrada en Formosa.",
+    "defensa": "Supera la altura de la defensa: el agua podría pasar por encima.",
+}
+
+
+def items_niveles(r):
+    out = []
+    for e, h in reversed(_escalones(r["niveles"])):
+        if e == "alerta" and r["f0"] >= r["niveles"]["evacuacion"]:
+            continue  # ya quedó atrás
+        ya = " <b>Ya se superó.</b>" if r["f0"] >= h else ""
+        out.append(f'<dt><span class="sw" style="background:{ESTADOS[e][0]}"></span>{_m(h)} m</dt><dd>{SIGNIFICADO[e]}{ya}</dd>')
+    return "\n    ".join(out)
+
+
 def html(s, path, r):
     obs = [{"f": o["fecha"], "v": o["F"]} for o in s["observado"][-15:] if o.get("F") is not None]
     pron = [{"f": p["fecha"], "v": p["central"], "a": p["p10"], "b": p["p90"]} for p in s["pronostico"]]
     refs = [{"id": x["id"], "n": x["corto"], "v": x["altura"], "c": x["color"], "on": x["visible"],
              "e": x["tipo"] == "estimado"} for x in r["refs"] if x["altura"] is not None]
-    datos = {"obs": obs, "pron": pron, "niv": s["niveles"], "refs": refs}
+    datos = {"obs": obs, "pron": pron, "niv": s["niveles"], "refs": refs,
+             "est": [[h, ESTADOS[e][3].lower()] for e, h in _escalones(s["niveles"])]}
     col, tinta, icono, etiqueta = ESTADOS[r["estado"]]
     m, w, pk = r["manana"], r["semana"], r["pico"]
     signo = "+" if r["cambio_cm"] > 0 else ""
@@ -326,7 +416,7 @@ def html(s, path, r):
     fechas = (_dm(pk["fecha"]) if pk["desde"] == pk["hasta"] else f"{_dm(pk['desde'])}–{_dm(pk['hasta'])}")
     c83 = next((x for x in r["refs"] if x["id"] == "c83" and x["prob"]), None)
     dfn = next((x for x in r["refs"] if x["id"] == "defensa" and x["prob"]), None)
-    desc = ("Estimación personal, no oficial · " + ((r["comp"]["corto"] + " · ") if r.get("comp") else "")
+    desc = ("Estimación personal, no oficial · " + ("Aviso por Cateura · " if r.get("cateura") else "") + ((r["comp"]["corto"] + " · ") if r.get("comp") else "")
             + f"Mañana {_m(m['central'])} m · pico {_m(pk['bajo'])}–{_m(pk['alto'])} m "
             + f"({fechas}{' o después' if pk['abierto'] else ''})"
             + (f" · superar 1983 en 2 semanas: {pct(c83['prob']['14'])}" if c83 else "")
@@ -341,7 +431,8 @@ def html(s, path, r):
         "__HOY__": _m(r["f0"]), "__FECHA_HOY__": _corta(r["hoy"]),
         "__CAMBIO__": f"{signo}{r['cambio_cm']} cm desde ayer",
         "__FRASE__": r["frase"],
-        "__P83__": linea_1983(r),
+        "__P83__": proximos_riesgos(r),
+        "__CATEURA__": aviso_cateura(r),
         "__COMP__": (f'<div class="comp {r["comp"]["clave"]}"><b><i aria-hidden="true">{r["comp"]["icono"]}</i>'
                      f'{r["comp"]["titulo"]}</b><p>{r["comp"]["texto"]}</p></div>') if r.get("comp") else "",
         "__MANANA__": _m(m["central"]), "__MANANA_RNG__": f"{_m(m['p10'])} a {_m(m['p90'])}",
@@ -352,7 +443,7 @@ def html(s, path, r):
         "__FILAS__": "\n".join(filas),
         "__REFS__": items_referencias(r),
         "__ANCHOS__": anchos(s["pronostico"]),
-        "__ALERTA__": _m(s["niveles"]["alerta"]), "__EVAC__": _m(s["niveles"]["evacuacion"]),
+        "__NIVELES__": items_niveles(r),
         "__ACTUALIZADO__": r["actualizado"],
         "__DATOS__": json.dumps(datos, ensure_ascii=False),
     }.items():
@@ -373,9 +464,10 @@ def tarjeta(s, path, r):
     ax.text(60, 70, "Río Paraguay en Formosa", fontsize=30, weight="bold", color="#0b0b0b", va="center")
     ax.text(60, 112, f"Pronóstico no oficial · actualizado el {r['actualizado']}", fontsize=17,
             color="#5c5c5c", va="center")
-    ax.add_patch(FancyBboxPatch((60, 150), 230, 50, boxstyle="round,pad=0,rounding_size=25",
+    ancho = max(230, 80 + 15 * len(etiqueta))
+    ax.add_patch(FancyBboxPatch((60, 150), ancho, 50, boxstyle="round,pad=0,rounding_size=25",
                                 fc=col, ec="none"))
-    ax.text(175, 176, f"{icono}  {etiqueta}", fontsize=21, weight="bold", color=tinta, ha="center", va="center")
+    ax.text(60 + ancho / 2, 176, f"{icono}  {etiqueta}", fontsize=21, weight="bold", color=tinta, ha="center", va="center")
     ax.text(52, 290, f"{_m(r['f0'])} m", fontsize=88, weight="bold", color="#0b0b0b", va="center")
     signo = "+" if r["cambio_cm"] > 0 else ""
     ax.text(62, 386, f"{signo}{r['cambio_cm']} cm desde ayer", fontsize=20, color="#3d3d3d", va="center")
@@ -409,8 +501,10 @@ def tarjeta(s, path, r):
     niv = s["niveles"]
     lo = min(yo + [p["p10"] for p in pr]) - 0.3
     defensa = next((x for x in r["refs"] if x["id"] == "defensa" and x["altura"]), None)
-    lineas = [(niv["alerta"], "#a06d00", "Alerta", "-"), (niv["evacuacion"], "#dc3c3d", "Evacuación", "-"),
-              (CRECIDA_1983, "#5c5c5c", "1983", "--")]
+    # con el río por encima de 8,30 m, alerta y evacuación ya quedaron atrás: solo los próximos riesgos
+    bajas = [] if r["f0"] >= niv["evacuacion"] else [(niv["alerta"], "#a06d00", "Alerta", "-"),
+                                                     (niv["evacuacion"], "#dc3c3d", "Evacuación", "-")]
+    lineas = bajas + [(CRECIDA_1983, "#5c5c5c", "1983", "--")]
     if defensa:
         lineas.append((defensa["altura"], defensa["color"], "Defensa", "--"))
     hi = max([v + 0.2 for v, *_ in lineas] + [max(p["p90"] for p in pr)]) + 0.25
@@ -443,15 +537,25 @@ def tarjeta(s, path, r):
     plt.close(fig)
 
 
+def _cateura(s):
+    try:
+        import modelo
+        return cateura.aviso(modelo._asuncion(), s["ultimo_dato"])
+    except Exception as e:  # no puede frenar la publicación de la página
+        print("no se pudo revisar Cateura:", e)
+        return None
+
+
 def generar(s, carpeta, hist=None):
     carpeta = Path(carpeta)
     carpeta.mkdir(parents=True, exist_ok=True)
     r = resumen(s)
     r["comp"] = comparacion(s, r, hist or Path(__file__).parent / "salida" / "historial.csv")
+    r["cateura"] = _cateura(s)
     html(s, carpeta / "index.html", r)
     tarjeta(s, carpeta / "tarjeta.png", r)
     (carpeta / "referencias.json").write_text(json.dumps(
-        {"generado": s["generado"], "altura_hoy": r["f0"],
+        {"generado": s["generado"], "altura_hoy": r["f0"], "cateura": r["cateura"],
          "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
          "referencias": [{k: x[k] for k in ("id", "nombre", "altura", "tipo", "incertidumbre", "ya_superada",
                                             "prob", "fecha_central")} for x in r["refs"]]},
