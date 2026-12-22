@@ -40,6 +40,9 @@ header p{margin:4px 0 0;font-size:14px;color:#c9d6e8}
 .tile small{display:block;color:var(--tinta3);font-size:13px;line-height:1.2;min-height:2.4em}
 .tile b{display:block;font-size:24px;margin-top:4px;white-space:nowrap}
 .tile em{display:block;font-style:normal;color:var(--tinta3);font-size:12px;margin-top:2px}
+.mapa{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin-top:14px;padding:12px 18px;border-radius:14px;background:#0f2f57;color:#fff;text-decoration:none;font-weight:700;font-size:17px;line-height:1.3}
+.mapa small{display:block;font-weight:400;font-size:14px;color:#c9d6e8}
+.mapa:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
 h2{font-size:17px;margin:0 0 4px}
 .nota{color:var(--tinta3);font-size:13px;margin:0}
 #graf{position:relative;margin-top:10px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -116,6 +119,8 @@ footer a{color:var(--tinta2)}
   <div class="tile"><small>En una semana (mar 29/12)</small><b>10,84 m</b><em>10,38 a 11,36</em></div>
   <div class="tile"><small>Pico: 5/1 o después</small><b>11,64 m</b><em>10,61 a 12,58</em></div>
 </div>
+
+<a class="mapa" href="mapa/"><span>Ver el mapa por barrios<small>Por dónde entraría el agua, día por día</small></span><span aria-hidden="true">→</span></a>
 
 <section class="carta" aria-label="Gráfico">
   <h2>Cómo viene y hacia dónde va</h2>
