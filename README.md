@@ -33,6 +33,7 @@ Salidas en `salida/`: `pronostico.json`, `pronostico.png`, `index.html` (página
 | Respaldo de la lluvia pronosticada: GFS por cuenca | INA, series areales | alerta.ina.gob.ar |
 | Altura diaria observada en el puerto de Asunción: serie 1904–2026 fija en `historia/asuncion_dmh.csv` (`asuncion_dmh.py`, 44.881 días) y los últimos 15 días en cada corrida, guardados en `salida/asuncion_observada.csv` | Dirección de Meteorología e Hidrología del Paraguay (datos de la Armada y la ANNP) | meteorologia.gov.py |
 | Altura diaria observada en Concepción y Vallemí (Paraguay): series 1985–2026 fijas en `historia/concepcion_dmh.csv` y `historia/vallemi_dmh.csv` (`python3 asuncion_dmh.py concepcion`, `... vallemi`) y los últimos 15 días en cada corrida, en `salida/arriba_observada.csv`. Vallemí solo se archiva | Dirección de Meteorología e Hidrología del Paraguay | meteorologia.gov.py |
+| Altura diaria observada en Pilar (Paraguay, aguas abajo de Formosa): serie 1980–2026 fija en `historia/pilar_dmh.csv` (`python3 asuncion_dmh.py pilar`) y los últimos 15 días en cada corrida, en `salida/arriba_observada.csv` (columna `L`) | Dirección de Meteorología e Hidrología del Paraguay | meteorologia.gov.py |
 | Pronóstico experimental de Asunción (se archiva; no entra en el modelo, solo la altura observada que trae cada informe, igual a la de la DMH) | B. A. Pereira Zelaya y A. Wehrle Martínez (PEISA), modelo GR4J | bpereirapy.github.io |
 
 Ceros de escala: Pilcomayo 52,29 m IGN (tabla INA), Corrientes 42,39 m IGN (base INA),
@@ -52,6 +53,9 @@ trabaja en la escala de cada puerto.
    **Concepción** (~4 días aguas arriba de Asunción, ~7 de Formosa): subida de 3 y 7 días
    (`modelo.COLS_CONCEPCION`). Si falta la lectura de hoy, la de ayer; si tampoco, sin Concepción
    (`concepcion` en `salida/pronostico.json`).
+   **Pilar** (aguas abajo de Formosa): nivel, subida de 3 y 7 días y desfase de Formosa con su
+   equilibrio entre Pilcomayo y Pilar (`modelo.COLS_PILAR`). Misma regla si falta la lectura
+   (`pilar` en `salida/pronostico.json`).
 3. **Lluvias** acumuladas 3–30 días en cuatro zonas y lluvia pronosticada a 3 y 7 días.
 4. Un modelo por horizonte (cambio `F(t+k) − F(t)`), promedio de Ridge y gradient boosting,
    con más peso en aguas altas. Se entrena con 1988–2026: los años 1988–2005 salen de
@@ -92,6 +96,11 @@ como unidad): RMSE general 9,3 → 9,2 cm a 3 días, 19,2 → 18,8 a 7 y 37,0 �
 significativa: 9,3 → 9,4 cm a 7 días y 19,0 → 18,2 a 14. Sumar el nivel de Concepción, su
 diferencia con Asunción o Vallemí empeoraba en aguas altas.
 
+Pilar (`experimento_pilar.py`, mismos casos con y sin ella, sobre el modelo con Concepción): RMSE
+general 9,2 → 8,7 cm a 3 días, 18,8 → 18,2 a 7 y 35,8 → 35,8 a 14. Con Formosa > 6,5 m (7 años):
+4,6 → 4,1 cm a 3 días y 9,4 → 8,7 a 7, mejor en los 7 años (t p = 0,001; Wilcoxon p = 0,016); a 14 días,
+18,2 → 17,9, sin diferencia significativa.
+
 En crecidas rápidas (Pilcomayo > 6 m subiendo > 30 cm en 3 días, 18 casos) subestima
 ~10 cm a 7 días y ~32 cm a 14 días.
 
@@ -113,7 +122,7 @@ En crecidas rápidas (Pilcomayo > 6 m subiendo > 30 cm en 3 días, 18 casos) sub
 `rangos.py` agrega en cada corrida 14 filas (una por horizonte) a `salida/rangos_archivo.csv`: los
 cuantiles 5 a 95 % del día, la probabilidad diaria de superar cada altura (alerta, evacuación, 1983 y
 defensa), los valores centrales, la versión del modelo (`modelo.VERSION`, a mano, y una huella del
-código) y si usó Asunción y Concepción. Las columnas están explicadas al principio de `rangos.py`.
+código) y si usó Asunción, Concepción y Pilar. Las columnas están explicadas al principio de `rangos.py`.
 Las corridas del 18 al 21/12/2026 se recuperaron de los `pronostico.json` guardados en git; las
 anteriores a la tarde del 19/12 solo tienen p10 y p90, sin probabilidades.
 
