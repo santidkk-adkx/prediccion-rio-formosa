@@ -44,7 +44,7 @@ GFS_GRUPOS = {
 }
 # Nombre de la versión del modelo, que rangos.py guarda con cada corrida. Cambiarlo en todo cambio que
 # altere el pronóstico, el rango o las probabilidades, para no mezclar versiones al medir el acierto.
-VERSION = "2026-12-22 lluvia futura"
+VERSION = "2026-12-22 INA respaldo"
 
 NIVELES = {"alerta": 7.80, "evacuacion": 8.30}
 
