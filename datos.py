@@ -733,13 +733,13 @@ ARRIBA_OBSERVADA = Path(__file__).parent / "salida" / "arriba_observada.csv"
 
 
 def arriba_observada():
-    """Agrega a salida/arriba_observada.csv los últimos 15 días de Concepción (Co) y Vallemí (V)
-    que publica la DMH del Paraguay (página 1 de cada tabla; ver asuncion_dmh.py). Concepción entra
-    en el modelo (subida de 3 y 7 días); Vallemí solo se archiva."""
+    """Agrega a salida/arriba_observada.csv los últimos 15 días de Concepción (Co), Vallemí (V) y
+    Pilar (L, aguas abajo de Formosa) que publica la DMH del Paraguay (página 1 de cada tabla; ver asuncion_dmh.py). Concepción entra
+    en el modelo (subida de 3 y 7 días) y Pilar también; Vallemí solo se archiva."""
     import pandas as pd
     import asuncion_dmh as AD
     cols = {}
-    for nombre in ("concepcion", "vallemi"):
+    for nombre in ("concepcion", "vallemi", "pilar"):
         code, col, _ = AD.ESTACIONES[nombre]
         try:
             filas = AD.filas_html(AD._get(AD.URL_BASE.format(code).format(1), tries=3))
@@ -749,7 +749,7 @@ def arriba_observada():
         cols[col] = pd.Series({pd.to_datetime(d, format="%d-%m-%Y"): float(v) for d, v in filas},
                               dtype=float)
     if not cols:
-        raise ValueError("la DMH no trajo lecturas de Concepción ni de Vallemí")
+        raise ValueError("la DMH no trajo lecturas de Concepción, Vallemí ni Pilar")
     nuevo = pd.DataFrame(cols)
     nuevo.index.name = "fecha"
     if ARRIBA_OBSERVADA.exists():
@@ -757,7 +757,7 @@ def arriba_observada():
         nuevo = nuevo.combine_first(viejo)
     nuevo = nuevo.sort_index()
     nuevo.to_csv(ARRIBA_OBSERVADA, float_format="%.2f")
-    print("aguas arriba (DMH):", {c: f"{nuevo[c].last_valid_index().date()} {nuevo[c].dropna().iloc[-1]:.2f} m"
+    print("Concepción, Vallemí y Pilar (DMH):", {c: f"{nuevo[c].last_valid_index().date()} {nuevo[c].dropna().iloc[-1]:.2f} m"
                                   for c in nuevo})
 
 
@@ -778,4 +778,4 @@ if __name__ == "__main__":
     try:
         arriba_observada()
     except Exception as e:
-        print("Concepción y Vallemí (DMH) no disponibles:", e)
+        print("Concepción, Vallemí y Pilar (DMH) no disponibles:", e)
