@@ -87,9 +87,9 @@ los demás desde 1988), RMSE en aguas altas:
 | Horizonte | Modelo | Persistencia |
 |---|---|---|
 | 1 día | 2 cm | 5 cm |
-| 3 días | 5 cm | 15 cm |
+| 3 días | 4 cm | 15 cm |
 | 7 días | 9 cm | 34 cm |
-| 14 días | 19 cm | 64 cm |
+| 14 días | 18 cm | 64 cm |
 
 Asunción observada (`experimento_asuncion.py`, mismos casos con y sin ella): RMSE general a 7 días
 20,6 → 19,2 cm y a 14 días 38,7 → 36,9 cm; con Formosa > 7,8 m, 10,6 → 9,5 cm a 7 días y
@@ -106,6 +106,12 @@ Pilar (`experimento_pilar.py`, mismos casos con y sin ella, sobre el modelo con 
 general 9,2 → 8,7 cm a 3 días, 18,8 → 18,2 a 7 y 35,8 → 35,8 a 14. Con Formosa > 6,5 m (7 años):
 4,6 → 4,1 cm a 3 días y 9,4 → 8,7 a 7, mejor en los 7 años (t p = 0,001; Wilcoxon p = 0,016); a 14 días,
 18,2 → 17,9, sin diferencia significativa.
+
+Corrección del 22/12/2026 (`modelo.variables`): las lluvias futuras de 3 y 7 días se entrenaban con
+los días 3 a 5 y 7 a 13, pero en cada corrida se cargaban los días 1 a 3 y 1 a 7. Ahora las dos usan
+los mismos días. La validación de arriba ya está rehecha; las comparaciones de Asunción, Concepción y Pilar son
+anteriores a la corrección. RMSE general antes y después: 18,2 → 16,6 cm a 7 días y 35,8 → 32,6 a 14;
+con Formosa > 6,5 m, 8,8 → 8,5 y 18,4 → 17,7.
 
 En crecidas rápidas (Pilcomayo > 6 m subiendo > 30 cm en 3 días, 18 casos) subestima
 ~10 cm a 7 días y ~32 cm a 14 días.
