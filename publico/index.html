@@ -64,7 +64,14 @@ dt{font-weight:700;white-space:nowrap}
 dd{margin:0;color:var(--tinta2)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 .p83{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#f3f5f8;font-size:15px;line-height:1.45;color:var(--tinta2)}
-.p83 b{color:var(--tinta);white-space:nowrap}
+.p83 b{color:var(--tinta)}
+.p83 ul,.cat ul{margin:6px 0 0;padding-left:18px}
+.p83 li,.cat li{margin-top:4px}
+.cat{margin-top:14px;padding:16px 18px;border-radius:16px;background:#fdeceb;border-left:5px solid #8e1b1c;font-size:15px;line-height:1.45}
+.cat .ct{font-size:18px;color:#8e1b1c}
+.cat p{margin:6px 0 0}
+.cat a{color:inherit}
+.cat .cf{font-size:12px;color:var(--tinta2)}
 ul.refs{list-style:none;margin:6px 0 0;padding:0}
 ul.refs li{padding:12px 0;border-top:1px solid var(--linea)}
 ul.refs li:first-child{border-top:0}
@@ -96,12 +103,13 @@ footer a{color:var(--tinta2)}
 <main>
 
 <section class="carta" aria-label="Situación de hoy">
-  <span class="estado"><i aria-hidden="true">!</i>Evacuación</span>
+  <span class="estado"><i aria-hidden="true">!</i>Muy alto</span>
   <div class="hoy"><b>9,32 m</b><span>hoy, mar 22/12 · +26 cm desde ayer</span></div>
   <div class="comp igual"><b><i aria-hidden="true">=</i>Como se esperaba</b><p>El pronóstico de ayer esperaba 9,31 m para hoy y el río marcó 9,32 m (1 cm más). Con los datos nuevos, el máximo esperado sube de 11,48 a 11,62 m.</p></div>
-  <p class="frase">Subió 26 cm en el último día. Se espera que siga alto o subiendo por lo menos hasta el martes 5 de enero, con un máximo de entre 10,61 y 12,59 m (lo más probable, unos 11,62 m).</p>
-  <p class="p83">Crecida del 83 (10,73 m): probabilidad de superar esa altura en 7 días <b>55 %</b> y en 2 semanas <b>85 %</b>.</p><p class="p83">Coronamiento de la defensa (11,70 m): probabilidad de superar esa altura en 7 días <b>menos de 5 %</b> y en 2 semanas <b>40 %</b>.</p>
+  <p class="frase">Subió 26 cm en el último día. Se espera que supere la crecida de 1983 (10,73 m) el martes 29 de diciembre y que siga alto o subiendo por lo menos hasta el martes 5 de enero, con un máximo de entre 10,61 y 12,59 m (lo más probable, unos 11,62 m).</p>
+  <div class="p83"><b>Próximos riesgos</b><ul><li><b>Crecida de 1983 (10,73 m)</b>: el pronóstico más probable la supera el mar 29/12. Probabilidad de superarla en 7 días <b>55 %</b> y en 2 semanas <b>85 %</b>.</li><li><b>Altura de la defensa (11,70 m)</b>: el pronóstico más probable no llega en 2 semanas. Probabilidad de superarla en 7 días <b>menos de 5 %</b> y en 2 semanas <b>40 %</b>.</li></ul></div>
 </section>
+
 
 <div class="tiles">
   <div class="tile"><small>Mañana</small><b>9,56 m</b><em>9,47 a 9,73</em></div>
@@ -135,28 +143,29 @@ footer a{color:var(--tinta2)}
   <h2>Día por día</h2>
   <p class="nota">Altura esperada, cambio respecto del día anterior y rango probable.</p>
   <ul class="dias">
-<li><span class="dia">mié 23/12</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">9,56 m</span><span class="dif">▲ 24 cm</span><span class="rng">9,47 a 9,73</span></li>
-<li><span class="dia">jue 24/12</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">9,76 m</span><span class="dif">▲ 20 cm</span><span class="rng">9,63 a 9,96</span></li>
-<li><span class="dia">vie 25/12</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">10,01 m</span><span class="dif">▲ 25 cm</span><span class="rng">9,81 a 10,33</span></li>
-<li><span class="dia">sáb 26/12</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">10,31 m</span><span class="dif">▲ 30 cm</span><span class="rng">10,05 a 10,63</span></li>
-<li><span class="dia">dom 27/12</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">10,52 m</span><span class="dif">▲ 21 cm</span><span class="rng">10,20 a 10,96</span></li>
-<li><span class="dia">lun 28/12</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">10,65 m</span><span class="dif">▲ 13 cm</span><span class="rng">10,28 a 11,16</span></li>
-<li><span class="dia">mar 29/12</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">10,86 m</span><span class="dif">▲ 21 cm</span><span class="rng">10,41 a 11,40</span></li>
-<li><span class="dia">mié 30/12</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">10,94 m</span><span class="dif">▲ 8 cm</span><span class="rng">10,45 a 11,59</span></li>
-<li><span class="dia">jue 31/12</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">11,09 m</span><span class="dif">▲ 15 cm</span><span class="rng">10,52 a 11,76</span></li>
-<li><span class="dia">vie 1/1</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">11,16 m</span><span class="dif">▲ 7 cm</span><span class="rng">10,47 a 11,91</span></li>
-<li><span class="dia">sáb 2/1</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">11,35 m</span><span class="dif">▲ 19 cm</span><span class="rng">10,57 a 12,14</span></li>
-<li><span class="dia">dom 3/1</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">11,43 m</span><span class="dif">▲ 8 cm</span><span class="rng">10,60 a 12,28</span></li>
-<li><span class="dia">lun 4/1</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">11,52 m</span><span class="dif">▲ 9 cm</span><span class="rng">10,61 a 12,36</span></li>
-<li><span class="dia">mar 5/1</span><span class="pt" style="background:#dc3c3d" title="Evacuación"></span><span class="val">11,62 m</span><span class="dif">▲ 10 cm</span><span class="rng">10,61 a 12,59</span></li>
+<li><span class="dia">mié 23/12</span><span class="pt" style="background:#dc3c3d" title="Muy alto"></span><span class="val">9,56 m</span><span class="dif">▲ 24 cm</span><span class="rng">9,47 a 9,73</span></li>
+<li><span class="dia">jue 24/12</span><span class="pt" style="background:#dc3c3d" title="Muy alto"></span><span class="val">9,76 m</span><span class="dif">▲ 20 cm</span><span class="rng">9,63 a 9,96</span></li>
+<li><span class="dia">vie 25/12</span><span class="pt" style="background:#dc3c3d" title="Muy alto"></span><span class="val">10,01 m</span><span class="dif">▲ 25 cm</span><span class="rng">9,81 a 10,33</span></li>
+<li><span class="dia">sáb 26/12</span><span class="pt" style="background:#dc3c3d" title="Muy alto"></span><span class="val">10,31 m</span><span class="dif">▲ 30 cm</span><span class="rng">10,05 a 10,63</span></li>
+<li><span class="dia">dom 27/12</span><span class="pt" style="background:#dc3c3d" title="Muy alto"></span><span class="val">10,52 m</span><span class="dif">▲ 21 cm</span><span class="rng">10,20 a 10,96</span></li>
+<li><span class="dia">lun 28/12</span><span class="pt" style="background:#dc3c3d" title="Muy alto"></span><span class="val">10,65 m</span><span class="dif">▲ 13 cm</span><span class="rng">10,28 a 11,16</span></li>
+<li><span class="dia">mar 29/12</span><span class="pt" style="background:#8e1b1c" title="Supera la de 1983"></span><span class="val">10,86 m</span><span class="dif">▲ 21 cm</span><span class="rng">10,41 a 11,40</span></li>
+<li><span class="dia">mié 30/12</span><span class="pt" style="background:#8e1b1c" title="Supera la de 1983"></span><span class="val">10,94 m</span><span class="dif">▲ 8 cm</span><span class="rng">10,45 a 11,59</span></li>
+<li><span class="dia">jue 31/12</span><span class="pt" style="background:#8e1b1c" title="Supera la de 1983"></span><span class="val">11,09 m</span><span class="dif">▲ 15 cm</span><span class="rng">10,52 a 11,76</span></li>
+<li><span class="dia">vie 1/1</span><span class="pt" style="background:#8e1b1c" title="Supera la de 1983"></span><span class="val">11,16 m</span><span class="dif">▲ 7 cm</span><span class="rng">10,47 a 11,91</span></li>
+<li><span class="dia">sáb 2/1</span><span class="pt" style="background:#8e1b1c" title="Supera la de 1983"></span><span class="val">11,35 m</span><span class="dif">▲ 19 cm</span><span class="rng">10,57 a 12,14</span></li>
+<li><span class="dia">dom 3/1</span><span class="pt" style="background:#8e1b1c" title="Supera la de 1983"></span><span class="val">11,43 m</span><span class="dif">▲ 8 cm</span><span class="rng">10,60 a 12,28</span></li>
+<li><span class="dia">lun 4/1</span><span class="pt" style="background:#8e1b1c" title="Supera la de 1983"></span><span class="val">11,52 m</span><span class="dif">▲ 9 cm</span><span class="rng">10,61 a 12,36</span></li>
+<li><span class="dia">mar 5/1</span><span class="pt" style="background:#8e1b1c" title="Supera la de 1983"></span><span class="val">11,62 m</span><span class="dif">▲ 10 cm</span><span class="rng">10,61 a 12,59</span></li>
   </ul>
 </section>
 
 <section class="carta" aria-label="Qué significa cada nivel">
   <h2>Qué significa cada nivel</h2>
   <dl>
-    <dt><span class="sw" style="background:#fbb315"></span>7,80 m</dt><dd>Alerta: el río está alto y hay que estar atentos.</dd>
-    <dt><span class="sw" style="background:#dc3c3d"></span>8,30 m</dt><dd>Evacuación: empiezan las evacuaciones en las zonas bajas.</dd>
+    <dt><span class="sw" style="background:#dc3c3d"></span>8,30 m</dt><dd>Muy alto: desde esta altura empiezan las evacuaciones en las zonas bajas. <b>Ya se superó.</b></dd>
+    <dt><span class="sw" style="background:#8e1b1c"></span>10,73 m</dt><dd>Supera la crecida de 1983, la mayor registrada en Formosa.</dd>
+    <dt><span class="sw" style="background:#4a0d2b"></span>11,70 m</dt><dd>Supera la altura de la defensa: el agua podría pasar por encima.</dd>
   </dl>
 </section>
 
@@ -181,7 +190,7 @@ footer a{color:var(--tinta2)}
 </main>
 
 <script>
-const D = {"obs": [{"f": "2026-12-08", "v": 6.33}, {"f": "2026-12-09", "v": 6.46}, {"f": "2026-12-10", "v": 6.6}, {"f": "2026-12-11", "v": 6.74}, {"f": "2026-12-12", "v": 6.9}, {"f": "2026-12-13", "v": 7.08}, {"f": "2026-12-14", "v": 7.27}, {"f": "2026-12-15", "v": 7.54}, {"f": "2026-12-16", "v": 7.77}, {"f": "2026-12-17", "v": 8.0}, {"f": "2026-12-18", "v": 8.2}, {"f": "2026-12-19", "v": 8.56}, {"f": "2026-12-20", "v": 8.78}, {"f": "2026-12-21", "v": 9.06}, {"f": "2026-12-22", "v": 9.32}], "pron": [{"f": "2026-12-23", "v": 9.56, "a": 9.47, "b": 9.73}, {"f": "2026-12-24", "v": 9.76, "a": 9.63, "b": 9.96}, {"f": "2026-12-25", "v": 10.01, "a": 9.81, "b": 10.33}, {"f": "2026-12-26", "v": 10.31, "a": 10.05, "b": 10.63}, {"f": "2026-12-27", "v": 10.52, "a": 10.2, "b": 10.96}, {"f": "2026-12-28", "v": 10.65, "a": 10.28, "b": 11.16}, {"f": "2026-12-29", "v": 10.86, "a": 10.41, "b": 11.4}, {"f": "2026-12-30", "v": 10.94, "a": 10.45, "b": 11.59}, {"f": "2026-12-31", "v": 11.09, "a": 10.52, "b": 11.76}, {"f": "2027-01-01", "v": 11.16, "a": 10.47, "b": 11.91}, {"f": "2027-01-02", "v": 11.35, "a": 10.57, "b": 12.14}, {"f": "2027-01-03", "v": 11.43, "a": 10.6, "b": 12.28}, {"f": "2027-01-04", "v": 11.52, "a": 10.61, "b": 12.36}, {"f": "2027-01-05", "v": 11.62, "a": 10.61, "b": 12.59}], "niv": {"alerta": 7.8, "evacuacion": 8.3}, "refs": [{"id": "c83", "n": "Crecida 1983", "v": 10.73, "c": "#5c5c5c", "on": true, "e": false}, {"id": "defensa", "n": "Defensa", "v": 11.7, "c": "#1f5f9e", "on": true, "e": false}]};
+const D = {"obs": [{"f": "2026-12-08", "v": 6.33}, {"f": "2026-12-09", "v": 6.46}, {"f": "2026-12-10", "v": 6.6}, {"f": "2026-12-11", "v": 6.74}, {"f": "2026-12-12", "v": 6.9}, {"f": "2026-12-13", "v": 7.08}, {"f": "2026-12-14", "v": 7.27}, {"f": "2026-12-15", "v": 7.54}, {"f": "2026-12-16", "v": 7.77}, {"f": "2026-12-17", "v": 8.0}, {"f": "2026-12-18", "v": 8.2}, {"f": "2026-12-19", "v": 8.56}, {"f": "2026-12-20", "v": 8.78}, {"f": "2026-12-21", "v": 9.06}, {"f": "2026-12-22", "v": 9.32}], "pron": [{"f": "2026-12-23", "v": 9.56, "a": 9.47, "b": 9.73}, {"f": "2026-12-24", "v": 9.76, "a": 9.63, "b": 9.96}, {"f": "2026-12-25", "v": 10.01, "a": 9.81, "b": 10.33}, {"f": "2026-12-26", "v": 10.31, "a": 10.05, "b": 10.63}, {"f": "2026-12-27", "v": 10.52, "a": 10.2, "b": 10.96}, {"f": "2026-12-28", "v": 10.65, "a": 10.28, "b": 11.16}, {"f": "2026-12-29", "v": 10.86, "a": 10.41, "b": 11.4}, {"f": "2026-12-30", "v": 10.94, "a": 10.45, "b": 11.59}, {"f": "2026-12-31", "v": 11.09, "a": 10.52, "b": 11.76}, {"f": "2027-01-01", "v": 11.16, "a": 10.47, "b": 11.91}, {"f": "2027-01-02", "v": 11.35, "a": 10.57, "b": 12.14}, {"f": "2027-01-03", "v": 11.43, "a": 10.6, "b": 12.28}, {"f": "2027-01-04", "v": 11.52, "a": 10.61, "b": 12.36}, {"f": "2027-01-05", "v": 11.62, "a": 10.61, "b": 12.59}], "niv": {"alerta": 7.8, "evacuacion": 8.3}, "refs": [{"id": "c83", "n": "Crecida 1983", "v": 10.73, "c": "#5c5c5c", "on": true, "e": false}, {"id": "defensa", "n": "Defensa", "v": 11.7, "c": "#1f5f9e", "on": true, "e": false}], "est": [[11.7, "supera la defensa"], [10.73, "supera la de 1983"], [8.3, "muy alto"], [7.8, "alerta"]]};
 const NIV = D.niv;
 const MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const DIAS = ["dom","lun","mar","mié","jue","vie","sáb"];
@@ -200,7 +209,7 @@ function dibujar(){
   const vals = pts.flatMap(p => [p.v, p.a ?? p.v, p.b ?? p.v]);
   const vis = REFS;
   const lo = Math.floor((Math.min(...vals, ...vis.map(r => r.v)) - 0.2)*2)/2;
-  const hi = Math.ceil(Math.max(NIV.evacuacion + 0.15, ...vals, ...vis.map(r => r.v + 0.15))*2)/2;
+  const hi = Math.ceil(Math.max(...vals, ...vis.map(r => r.v + 0.15))*2)/2;
   const x = i => L + (W-L-R) * i/(n-1);
   const y = v => T + (H-T-B) * (hi - v)/(hi - lo);
   const ns = "http://www.w3.org/2000/svg";
@@ -210,10 +219,11 @@ function dibujar(){
     s += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e7e7e7"/>`;
     s += `<text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="#5c5c5c">${v.toFixed(paso<1?1:0).replace(".",",")}</text>`;
   }
-  // zona por encima de evacuación, apenas teñida
-  s += `<rect x="${L}" y="${y(hi)}" width="${W-L-R}" height="${y(NIV.evacuacion)-y(hi)}" fill="#dc3c3d" fill-opacity=".05"/>`;
+  // con el río por encima de 8,30 m, alerta y evacuación ya quedaron atrás: solo los próximos riesgos
+  const bajas = D.obs[D.obs.length-1].v < NIV.evacuacion;
+  if (bajas) s += `<rect x="${L}" y="${y(hi)}" width="${W-L-R}" height="${y(NIV.evacuacion)-y(hi)}" fill="#dc3c3d" fill-opacity=".05"/>`;
   // líneas de referencia; las etiquetas se corren para no pisarse (de arriba hacia abajo)
-  const ref = [[NIV.alerta,"#a06d00","Alerta",""],[NIV.evacuacion,"#dc3c3d","Evacuación",""]]
+  const ref = (bajas ? [[NIV.alerta,"#a06d00","Alerta",""],[NIV.evacuacion,"#dc3c3d","Evacuación",""]] : [])
     .concat(vis.map(r => [r.v, r.c, (r.e ? "≈ " : "") + r.n, r.e ? "2 4" : "6 4"]))
     .sort((a, b) => b[0] - a[0]);
   let yAnt = -1e9;
@@ -251,7 +261,7 @@ function dibujar(){
     cur.setAttribute("visibility","visible");
     caja.querySelector("#cl").setAttribute("x1", x(i)); caja.querySelector("#cl").setAttribute("x2", x(i));
     caja.querySelector("#cc").setAttribute("cx", x(i)); caja.querySelector("#cc").setAttribute("cy", y(p.v));
-    const est = p.v >= NIV.evacuacion ? "por encima de evacuación" : p.v >= NIV.alerta ? "en alerta" : "normal";
+    const est = (D.est.find(e => p.v >= e[0]) || [0, "normal"])[1];
     tip.innerHTML = p.tipo === "obs"
       ? `<b>${fd(p.f).t}${i===iHoy?" (hoy)":""}: ${m(p.v)} m</b> medido · ${est}`
       : `<b>${fd(p.f).t}: ${m(p.v)} m</b> pronóstico · podría estar entre ${m(p.a)} y ${m(p.b)} m · ${est}`;
