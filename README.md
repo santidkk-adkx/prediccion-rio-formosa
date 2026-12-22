@@ -15,7 +15,8 @@ python3 pronostico.py --sin-descarga
 ```
 
 Salidas en `salida/`: `pronostico.json`, `pronostico.png`, `index.html` (página interactiva)
-e `historial.csv` (una fila por corrida, para medir el acierto a posteriori).
+`historial.csv` (una fila por día de dato, para medir el acierto a posteriori) y
+`rangos_archivo.csv` (rango y probabilidades de cada corrida).
 
 ## Datos
 
@@ -106,6 +107,20 @@ En crecidas rápidas (Pilcomayo > 6 m subiendo > 30 cm en 3 días, 18 casos) sub
   pesos ∝ 1/ECM verificado por horizonte, con un prior de 10 casos que arranca en partes iguales.
   Más allá del horizonte del INA se mantiene la diferencia combinado − propio del último día.
   `salida/historial.csv` guarda las cuatro series (X+k = combinado).
+
+## Archivo de rangos y probabilidades
+
+`rangos.py` agrega en cada corrida 14 filas (una por horizonte) a `salida/rangos_archivo.csv`: los
+cuantiles 5 a 95 % del día, la probabilidad diaria de superar cada altura (alerta, evacuación, 1983 y
+defensa), los valores centrales, la versión del modelo (`modelo.VERSION`, a mano, y una huella del
+código) y si usó Asunción y Concepción. Las columnas están explicadas al principio de `rangos.py`.
+Las corridas del 18 al 21/12/2026 se recuperaron de los `pronostico.json` guardados en git; las
+anteriores a la tarde del 19/12 solo tienen p10 y p90, sin probabilidades.
+
+`python3 rangos.py` compara lo archivado con lo que pasó: qué parte de las alturas cayó dentro del
+rango 10–90 y, para cada altura y plazo (3, 7 y 14 días), la probabilidad anunciada contra las veces
+que se superó. Los días seguidos se parecen mucho entre sí, así que una sola crecida no alcanza para
+juzgar los porcentajes.
 
 Herramienta de seguimiento personal, no aviso oficial.
 
