@@ -292,6 +292,12 @@ def items_referencias(r):
     return "\n".join(out)
 
 
+def anchos(pron):
+    """Ancho del rango 10-90 a 1, 7 y 14 días, para el nivel de confianza del pie."""
+    d = {p["k"]: p["p90"] - p["p10"] for p in pron}
+    return f"{_m(d[1])} m para mañana, {_m(d[7])} m a 7 días y {_m(d[14])} m a 14 días"
+
+
 def html(s, path, r):
     obs = [{"f": o["fecha"], "v": o["F"]} for o in s["observado"][-15:] if o.get("F") is not None]
     pron = [{"f": p["fecha"], "v": p["central"], "a": p["p10"], "b": p["p90"]} for p in s["pronostico"]]
@@ -345,6 +351,7 @@ def html(s, path, r):
         "__PICO_RNG__": f"{_m(pk['bajo'])} a {_m(pk['alto'])}",
         "__FILAS__": "\n".join(filas),
         "__REFS__": items_referencias(r),
+        "__ANCHOS__": anchos(s["pronostico"]),
         "__ALERTA__": _m(s["niveles"]["alerta"]), "__EVAC__": _m(s["niveles"]["evacuacion"]),
         "__ACTUALIZADO__": r["actualizado"],
         "__DATOS__": json.dumps(datos, ensure_ascii=False),

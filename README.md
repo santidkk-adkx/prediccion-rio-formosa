@@ -71,6 +71,12 @@ trabaja en la escala de cada puerto.
    a 14 días el 18 % de las veces (con solo 2006–2025, el 2 %). Probado dejando afuera cada año:
    con desfase > 1 m la banda 10–90 cubrió 77–91 % de los casos según el plazo, contra 41–52 % de
    la banda anterior (cuantiles fijos de todas las crecidas). Los cuantiles de cada día quedan en `cuantiles` de `salida/pronostico.json`.
+   Cobertura de la banda 10–90 (nominal 80 %), dejando afuera cada año de 2006–2025, con Asunción,
+   Concepción y Pilar: 78–79 % en todos los plazos; con Formosa por encima de 6,5 m, 89 % a 1 día y
+   95 % a 14. En la crecida de diciembre de 2026 (modelo entrenado hasta 2025, sin lluvia futura,
+   días del 1 al 21/12) el río quedó por encima del rango en 19 de 60 casos a 8–12 días. Es la
+   banda del modelo propio, sin la combinación con el INA. Estos números están escritos a mano en
+   el pie de `plantilla_familia.html`: actualizarlos si cambia el modelo.
 6. **Pico como rango** (`pico` en el JSON): fechas en que el central queda a menos de 10 cm de su
    máximo y alturas entre el mayor p10 y el mayor p90; `abierto` indica que esa meseta llega al
    último día (el máximo podría ser más tarde).
