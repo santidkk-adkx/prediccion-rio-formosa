@@ -10,6 +10,7 @@ horizonte. Con pocos casos verificados los pesos se acercan a partes iguales (pr
 ficticios de error típico (0,02·k m)²) y se van separando a medida que se acumula historial.
 """
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -18,6 +19,12 @@ import modelo as M
 
 FUENTES = {"F": "propio", "D": "con_ina", "I": "ina"}
 N0 = 10  # peso del prior, en casos
+
+
+def _a_diario(tiempos, valores):
+    t = (pd.to_datetime(tiempos, utc=True).tz_localize(None) - pd.Timedelta(hours=3)).normalize()
+    s = pd.Series(valores, index=t, dtype=float).groupby(level=0).mean().sort_index()
+    return s.asfreq("D").interpolate()
 
 
 def _serie_ina(var):
@@ -29,18 +36,40 @@ def _serie_ina(var):
     rows = [x for x in d["series"][0]["pronosticos"] if x.get("qualifier") in ("main", "medio", None)]
     if not rows:
         return pd.Series(dtype=float)
-    t = (pd.to_datetime([x["timestart"] for x in rows], utc=True).tz_localize(None)
-         - pd.Timedelta(hours=3)).normalize()
-    s = pd.Series([x["valor"] for x in rows], index=t).groupby(level=0).mean().sort_index()
-    return s.asfreq("D").interpolate()
+    return _a_diario([x["timestart"] for x in rows], [x["valor"] for x in rows])
+
+
+MAX_DIAS_INA = 3  # antigüedad máxima de una corrida anterior del INA para usarla de respaldo
+INA_USADO = {}     # emisión del INA usada para cada escala (None: ninguna cubre hoy)
+
+
+def _series_archivadas(var, hoy):
+    """Corridas anteriores del INA (salida/ina_archivo) que cubren hoy, de la más nueva a la más vieja."""
+    for f in sorted((Path(__file__).parent / "salida" / "ina_archivo").glob(f"{var}_*.json"), reverse=True):
+        d = json.loads(f.read_text())
+        emit = pd.Timestamp(d["emitido"]).tz_localize(None)
+        if hoy - emit.normalize() > pd.Timedelta(days=MAX_DIAS_INA):
+            break
+        rows = [x for x in d["pronosticos"] if x.get("q") in ("main", "medio", None)]
+        if not rows:
+            continue
+        s = _a_diario([x["t"] for x in rows], [x["v"] for x in rows])
+        if hoy in s.index:
+            yield d["emitido"], s
 
 
 def trayectoria_ina(var, hoy, obs_hoy):
     """Pronóstico del INA desde mañana, desplazado para que hoy coincida con lo observado.
-    Si la corrida no llega a cubrir hoy, se devuelve vacía (no se extrapola)."""
+    Si la última corrida no cubre hoy (el 22/12/2026 el INA publicó una que empezaba al día
+    siguiente) se usa la anterior archivada, de hasta MAX_DIAS_INA días. Si ninguna lo cubre, se
+    devuelve vacía (no se extrapola)."""
     s = _serie_ina(var)
+    INA_USADO[var] = "última corrida"
     if hoy not in s.index:
-        return pd.Series(dtype=float)
+        INA_USADO[var], s = next(_series_archivadas(var, hoy), (None, pd.Series(dtype=float)))
+        print(f"INA {var}: la última corrida no cubre hoy; se usa {INA_USADO[var] or 'ninguna'}")
+        if INA_USADO[var] is None:
+            return s
     s = s - s[hoy] + obs_hoy
     return s[s.index > hoy]
 
