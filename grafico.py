@@ -59,8 +59,10 @@ def png(s, path):
     if len(pi):
         ax.plot([ult.fecha] + list(pi.fecha), [ult.F] + list(pi.ina), color=GRIS, lw=1.6, ls=":",
                 label="INA (ajustado a la lectura de hoy)")
-    for nivel, nombre, col, ls in ((7.80, "Alerta 7,80 m", "#c98a00", "-"), (8.30, "Evacuación 8,30 m", "#b0413e", "-"),
-                                   (10.73, "Crecida de 1983: 10,73 m", TINTA, "--")):
+    niveles = [(10.73, "Crecida de 1983: 10,73 m", TINTA, "--"), (11.70, "Defensa: 11,70 m", "#1f5f9e", "--")]
+    if s["actual"]["F"] < 8.30:  # por encima, alerta y evacuación ya quedaron atrás
+        niveles = [(7.80, "Alerta 7,80 m", "#c98a00", "-"), (8.30, "Evacuación 8,30 m", "#b0413e", "-")] + niveles
+    for nivel, nombre, col, ls in niveles:
         ax.axhline(nivel, color=col, lw=1, ls=ls, alpha=0.75)
         ax.text(obs.fecha.iloc[0], nivel + 0.05, nombre + " (Formosa)", fontsize=9, color=TINTA)
     ax.axvline(ult.fecha, color="#999", lw=0.8)
