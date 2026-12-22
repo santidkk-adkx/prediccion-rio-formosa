@@ -334,6 +334,7 @@ def main():
         "pronostico": pron.astype(object).where(pron.notna(), None).to_dict("records"),
         "ina": ina_df.reset_index().to_dict("records"),
         "ina_emitido": ina.get("forecast_date"),
+        "ina_usado": dict(CB.INA_USADO),
         "observado": [{"fecha": i.date().isoformat(), **{k: (None if pd.isna(v) else float(v))
                        for k, v in r.items()}} for i, r in obs.iterrows()],
         "validacion": resumen.reset_index().to_dict("records"),
