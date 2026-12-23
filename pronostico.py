@@ -175,6 +175,16 @@ def pico(pron):
             "abierto": bool(meseta.k.iloc[-1] == pron.k.iloc[-1])}
 
 
+def pronostico_dia(df, eq, x, x_sin, hoy, cols, trayP, trayC, k):
+    """Modelos del horizonte k: cambio pronosticado (conjunto, lineal y boosting), el mismo sin
+    lluvia futura, y la altura con la trayectoria del INA (None si no cubre ese día)."""
+    import combinar as CB
+    _, lin, gbm = M.entrenar(df, cols, k)
+    c, cl, cg = M.predecir((lin, gbm), x)
+    s, _, _ = M.predecir((lin, gbm), x_sin)
+    return c[0], cl[0], cg[0], s[0], CB.con_trayectoria(df, eq, x, hoy, cols, trayP, trayC, k)
+
+
 def main():
     if "--sin-descarga" not in sys.argv:
         import datos
@@ -254,15 +264,13 @@ def main():
     previo = pd.read_csv(hist) if hist.exists() else pd.DataFrame()
     errores = CB.verificar(previo, df.F)
 
+    dias = M.en_paralelo(pronostico_dia, [(df, eq, x, x_sin, hoy, cols, trayP, trayC, k)
+                                          for k in M.HORIZONTES])
     filas, fuentes_k = [], {}
-    for k in M.HORIZONTES:
+    for k, (c, cl, cg, s, d) in zip(M.HORIZONTES, dias):
         fecha = hoy + pd.Timedelta(days=k)
-        _, lin, gbm = M.entrenar(df, cols, k)
-        c, cl, cg = M.predecir((lin, gbm), x)
-        s, _, _ = M.predecir((lin, gbm), x_sin)
-        propio = f0 + c[0]
+        propio = f0 + c
         fuentes = {"F": propio}
-        d = CB.con_trayectoria(df, eq, x, hoy, cols, trayP, trayC, k)
         if d is not None:
             fuentes["D"] = d
         if fecha in trayF.index:
@@ -277,8 +285,8 @@ def main():
             "con_ina": None if d is None else round(d, 2),
             "ina": round(fuentes["I"], 2) if "I" in fuentes else None,
             "pesos": {CB.FUENTES[p]: round(v, 2) for p, v in w.items()},
-            "sin_lluvia_futura": round(f0 + s[0], 2),
-            "lineal": round(f0 + cl[0], 2), "boosting": round(f0 + cg[0], 2),
+            "sin_lluvia_futura": round(f0 + s, 2),
+            "lineal": round(f0 + cl, 2), "boosting": round(f0 + cg, 2),
         })
     # Más allá del horizonte del INA queda solo el modelo propio: para no cortar la curva se
     # mantiene la diferencia combinado − propio del último día con todas las fuentes; para la
