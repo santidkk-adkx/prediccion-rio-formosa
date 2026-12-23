@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.linear_model import RidgeCV
 from sklearn.pipeline import make_pipeline
@@ -523,34 +524,43 @@ def predecir(modelos, x):
     return 0.5 * lin.predict(x) + 0.5 * gbm.predict(x), lin.predict(x), gbm.predict(x)
 
 
+def en_paralelo(f, casos):
+    """[f(*c) for c in casos], repartido entre los núcleos de la máquina (un proceso por núcleo y un
+    hilo en cada uno). El boosting aprovecha mal varios hilos: con 4 tarda la mitad que con 1, no la
+    cuarta parte, así que conviene entrenar varios modelos a la vez. Los números son los mismos."""
+    return Parallel(n_jobs=-1)(delayed(f)(*c) for c in casos)
+
+
 # --------------------------------------------------------- validación
+def _validar_año(df, columnas, k, yr):
+    """Entrena sin el año yr y lo predice a k días. None si ese año no tiene casos."""
+    y_all = df.F.shift(-k) - df.F
+    test = df.index.year == yr
+    train = ~test & (df.index.year != 2026)
+    eq, _, _ = ajustar_equilibrio(df[train])
+    # el equilibrio Pilcomayo-Asunción también se ajusta sin el año de prueba
+    eqA = ajustar_equilibrio_AP(df[train]) if "A" in df else None
+    eqL = ajustar_equilibrio_PL(df[train]) if "L" in df else None
+    X = variables(df, eq, eqA, eqL)[columnas]
+    m = X.notna().all(axis=1) & y_all.notna()
+    mt = m & test
+    if mt.sum() == 0:
+        return None
+    lin, gbm = _modelos()
+    w = _pesos(X[m & train])
+    lin.fit(X[m & train], y_all[m & train], ridgecv__sample_weight=w)
+    gbm.fit(X[m & train], y_all[m & train], sample_weight=w)
+    p, pl, pg = predecir((lin, gbm), X[mt])
+    return pd.DataFrame({"k": k, "año": yr, "real": y_all[mt], "ens": p, "lin": pl,
+                         "gbm": pg, "pers": 0.0, "F": df.F[mt], "P": df.P[mt]},
+                        index=X.index[mt])
+
+
 def validar(df, columnas, horizontes=(1, 3, 5, 7, 10, 14), años=None):
     """Validación cruzada por años completos: entrena sin el año y predice ese año."""
     años = años or sorted(set(df.index.year) - {2026})
-    filas = []
-    for k in horizontes:
-        y_all = df.F.shift(-k) - df.F
-        for yr in años:
-            test = df.index.year == yr
-            train = ~test & (df.index.year != 2026)
-            eq, _, _ = ajustar_equilibrio(df[train])
-            # el equilibrio Pilcomayo-Asunción también se ajusta sin el año de prueba
-            eqA = ajustar_equilibrio_AP(df[train]) if "A" in df else None
-            eqL = ajustar_equilibrio_PL(df[train]) if "L" in df else None
-            X = variables(df, eq, eqA, eqL)[columnas]
-            m = X.notna().all(axis=1) & y_all.notna()
-            lin, gbm = _modelos()
-            w = _pesos(X[m & train])
-            lin.fit(X[m & train], y_all[m & train], ridgecv__sample_weight=w)
-            gbm.fit(X[m & train], y_all[m & train], sample_weight=w)
-            mt = m & test
-            if mt.sum() == 0:
-                continue
-            p, pl, pg = predecir((lin, gbm), X[mt])
-            filas.append(pd.DataFrame({"k": k, "año": yr, "real": y_all[mt], "ens": p, "lin": pl,
-                                       "gbm": pg, "pers": 0.0, "F": df.F[mt], "P": df.P[mt]},
-                                      index=X.index[mt]))
-    return pd.concat(filas)
+    filas = en_paralelo(_validar_año, [(df, columnas, k, yr) for k in horizontes for yr in años])
+    return pd.concat([f for f in filas if f is not None])
 
 
 def resumen_validacion(v):

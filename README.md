@@ -14,6 +14,9 @@ python3 pronostico.py          # descarga datos, entrena, pronostica y genera sa
 python3 pronostico.py --sin-descarga
 ```
 
+Tarda unos 4 minutos con 4 núcleos: 1,5 a 2 de descargas y 2,5 de cálculo. Los modelos se entrenan en
+paralelo, uno por núcleo (`modelo.en_paralelo`).
+
 Salidas en `salida/`: `pronostico.json`, `pronostico.png`, `index.html` (página interactiva)
 `historial.csv` (una fila por día de dato, para medir el acierto a posteriori) y
 `rangos_archivo.csv` (rango y probabilidades de cada corrida).
