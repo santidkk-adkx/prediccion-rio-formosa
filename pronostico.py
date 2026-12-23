@@ -340,7 +340,8 @@ def main():
         },
         "pico": pico(pron),
         "pronostico": pron.astype(object).where(pron.notna(), None).to_dict("records"),
-        "ina": ina_df.reset_index().to_dict("records"),
+        # el INA puede publicar bandas (lower, upper) que no cubren todos los días: NaN -> null
+        "ina": ina_df.reset_index().astype(object).where(lambda d: d.notna(), None).to_dict("records"),
         "ina_emitido": ina.get("forecast_date"),
         "ina_usado": dict(CB.INA_USADO),
         "observado": [{"fecha": i.date().isoformat(), **{k: (None if pd.isna(v) else float(v))
