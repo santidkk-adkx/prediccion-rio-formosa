@@ -560,8 +560,7 @@ def generar(s, carpeta, hist=None):
          "referencias": [{k: x[k] for k in ("id", "nombre", "altura", "tipo", "incertidumbre", "ya_superada",
                                             "prob", "fecha_central")} for x in r["refs"]]},
         ensure_ascii=False, indent=1))
-    # sin robots.txt: en un sitio de proyecto de GitHub Pages no tendría efecto, y además
-    # bloquear el rastreo impediría que Google lea el <meta name="robots" content="noindex">
+    # sin robots.txt: en un sitio de proyecto de GitHub Pages no tendría efecto
     (carpeta / "robots.txt").unlink(missing_ok=True)
     return r
 
