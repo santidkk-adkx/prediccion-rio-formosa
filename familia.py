@@ -7,6 +7,7 @@ import json
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 import matplotlib
 import numpy as np
@@ -21,6 +22,9 @@ BASE = Path(__file__).parent
 URL_PUBLICA = os.environ.get("URL_PUBLICA", "https://santidkk-adkx.github.io/rio-formosa/")
 TAUS = [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95]
 VENTANAS = (3, 7, 14)
+# Mensaje del botón de WhatsApp: sin alturas, para que no queden viejas al reenviarlo
+TEXTO_COMPARTIR = ("Altura del río Paraguay en Formosa, pronóstico a 14 días y mapa por barrios. "
+                   "Es una estimación personal, no oficial. Emergencias: 103 y 106.\n")
 TIPOS = {"historico": "histórico", "oficial": "oficial", "referencia": "referencia",
          "estimado": "estimado", "sin_dato": "sin dato"}
 
@@ -413,19 +417,17 @@ def html(s, path, r):
             f'<span class="rng">{_m(p["p10"])} a {_m(p["p90"])}</span></li>')
 
     titulo = f"Pronóstico no oficial · Río Paraguay en Formosa: {_m(r['f0'])} m"
-    fechas = (_dm(pk["fecha"]) if pk["desde"] == pk["hasta"] else f"{_dm(pk['desde'])}–{_dm(pk['hasta'])}")
-    c83 = next((x for x in r["refs"] if x["id"] == "c83" and x["prob"]), None)
-    dfn = next((x for x in r["refs"] if x["id"] == "defensa" and x["prob"]), None)
-    desc = ("Estimación personal, no oficial · " + ("Aviso por Cateura · " if r.get("cateura") else "") + ((r["comp"]["corto"] + " · ") if r.get("comp") else "")
-            + f"Mañana {_m(m['central'])} m · pico {_m(pk['bajo'])}–{_m(pk['alto'])} m "
-            + f"({fechas}{' o después' if pk['abierto'] else ''})"
-            + (f" · superar 1983 en 2 semanas: {pct(c83['prob']['14'])}" if c83 else "")
-            + (f" · superar la defensa: {pct(dfn['prob']['14'])}" if dfn else ""))
+    # Vista previa de WhatsApp: se reenvía sin contexto, así que va sin máximos ni probabilidades
+    # (están en la página, con su rango y su explicación).
+    desc = (f"Hoy {_m(r['f0'])} m ({_corta(r['hoy'])}) · mañana {_m(m['central'])} m. "
+            + ("Aviso por Cateura. " if r.get("cateura") else "")
+            + "Pronóstico a 14 días y mapa por barrios. Estimación personal, no oficial.")
     version = s["generado"].replace(":", "").replace("-", "")
 
     pagina = PLANTILLA
     for k, v in {
         "__TITULO__": titulo, "__DESC__": _esc(desc), "__URL__": URL_PUBLICA,
+        "__COMPARTIR__": "https://wa.me/?text=" + quote(TEXTO_COMPARTIR + URL_PUBLICA),
         "__IMG__": f"{URL_PUBLICA}tarjeta.png?v={version}",
         "__COLOR__": col, "__TINTA__": tinta, "__ICONO__": icono, "__ETIQUETA__": etiqueta,
         "__HOY__": _m(r["f0"]), "__FECHA_HOY__": _corta(r["hoy"]),
@@ -523,16 +525,6 @@ def tarjeta(s, path, r):
     g.grid(axis="y", color="#e7e7e7", lw=1)
     g.set_axisbelow(True)
     fig.text(0.62, 0.79, "Últimos 15 días y próximas 2 semanas", fontsize=15, color="#3d3d3d")
-    c83 = next((x for x in r["refs"] if x["id"] == "c83"), None)
-    dfn = next((x for x in r["refs"] if x["id"] == "defensa"), None)
-    textos = []
-    if c83 and c83["prob"]:
-        textos.append(f"1983 {pct(c83['prob']['14'])}")
-    if dfn and dfn["prob"]:
-        textos.append(f"defensa {pct(dfn['prob']['14'])}")
-    if textos:
-        fig.text(0.62, 0.065, "Superar en 2 semanas:", fontsize=15, color="#3d3d3d")
-        fig.text(0.62, 0.02, " · ".join(textos), fontsize=16, weight="bold", color="#3d3d3d")
     fig.savefig(path, dpi=100)
     plt.close(fig)
 
