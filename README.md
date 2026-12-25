@@ -161,7 +161,7 @@ de 2026 hablan de "cota 12"; va la cifra oficial más baja, por prudencia).
 probabilidad aproximada de superarla en 3, 7 y 14 días (la mayor de las probabilidades diarias,
 interpoladas entre los cuantiles). `familia.generar` deja el cálculo en `publico/referencias.json`.
 
-**Cateura** (`cateura.py`): aviso sobre los lixiviados del vertedero de Asunción. Queda oculto salvo que la altura observada en Asunción llegue a 9,90 m (base de las piletas) o que se cargue un derrame confirmado en `DERRAME_CONFIRMADO`. Informa cuándo llegaría el agua a Formosa, qué traería y cuánto; los supuestos están en ese archivo.
+**Cateura** (`cateura.py`): aviso sobre los lixiviados del vertedero de Asunción. Queda oculto salvo que la altura observada en Asunción llegue a 9,90 m (base de las piletas) o que se cargue un derrame confirmado en `DERRAME_CONFIRMADO`. Informa cuándo llegaría el agua a Formosa, qué traería y cuánto; los supuestos están en ese archivo. Además, `cateura.previo` marca cuando Asunción llega a 9,50 m (40 cm antes): va en `cateura_previo` de `publico/referencias.json`, solo para la notificación, y no se muestra en la página.
 
 Criterio: solo van alturas con fuente confiable y sin mucha dispersión entre fuentes; un dato dudoso
 se saca en vez de mostrarlo con advertencias. Por eso se sacaron (dic 2026):

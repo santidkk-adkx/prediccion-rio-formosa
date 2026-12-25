@@ -561,10 +561,10 @@ def tarjeta(s, path, r):
     plt.close(fig)
 
 
-def _cateura(s):
+def _cateura(s, revisar=cateura.aviso):
     try:
         import modelo
-        return cateura.aviso(modelo._asuncion(), s["ultimo_dato"])
+        return revisar(modelo._asuncion(), s["ultimo_dato"])
     except Exception as e:  # no puede frenar la publicación de la página
         print("no se pudo revisar Cateura:", e)
         return None
@@ -580,6 +580,7 @@ def generar(s, carpeta, hist=None):
     tarjeta(s, carpeta / "tarjeta.png", r)
     (carpeta / "referencias.json").write_text(json.dumps(
         {"generado": s["generado"], "altura_hoy": r["f0"], "hora_lectura": r["hora"], "altura_escala_ina": r["base"], "cateura": r["cateura"],
+         "cateura_previo": _cateura(s, cateura.previo),  # solo para la notificación, no va en la página
          "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
          "referencias": [{k: x[k] for k in ("id", "nombre", "altura", "tipo", "incertidumbre", "ya_superada",
                                             "prob", "fecha_central")} for x in r["refs"]]},
