@@ -1,6 +1,6 @@
 {
- "generado": "2026-12-24T23:17",
- "altura_hoy": 9.735,
+ "generado": "2026-12-25T11:17",
+ "altura_hoy": 9.95,
  "cateura": null,
  "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
  "referencias": [
@@ -12,11 +12,11 @@
    "incertidumbre": null,
    "ya_superada": false,
    "prob": {
-    "3": 0.025,
-    "7": 0.6000028571224495,
-    "14": 0.7600015999893331
+    "3": 0.12857765301676383,
+    "7": 0.8222241975089162,
+    "14": 0.8368429639844
    },
-   "fecha_central": "2026-12-31"
+   "fecha_central": "2026-12-30"
   },
   {
    "id": "defensa",
@@ -27,8 +27,8 @@
    "ya_superada": false,
    "prob": {
     "3": 0.025,
-    "7": 0.025,
-    "14": 0.33077180472382817
+    "7": 0.07857816316909816,
+    "14": 0.4023269713326254
    },
    "fecha_central": null
   }
