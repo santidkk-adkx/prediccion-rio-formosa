@@ -185,6 +185,24 @@ def pronostico_dia(df, eq, x, x_sin, hoy, cols, trayP, trayC, k):
     return c[0], cl[0], cg[0], s[0], CB.con_trayectoria(df, eq, x, hoy, cols, trayP, trayC, k)
 
 
+def lecturas_prefectura(hoy, archivo=SALIDA / "lecturas_prefectura.csv"):
+    """Última lectura de Prefectura de hoy en cada puerto, tal como se midió y con su hora. Es lo que
+    se muestra como altura actual; el modelo parte de "actual", el valor diario del INA (o, si
+    todavía no está, la lectura pasada a esa escala). Sin lectura de hoy, el puerto no aparece."""
+    if not archivo.exists():
+        return {}
+    a = pd.read_csv(archivo)
+    a = a[a.medido_en.str[:10] == hoy.date().isoformat()].sort_values("medido_en")
+    out = {}
+    for letra, sid in (("F", 57), ("P", 55), ("C", 19)):
+        g = a[a.serie == sid]
+        if len(g):
+            u = g.iloc[-1]
+            out[letra] = {"medido_en": u.medido_en, "valor": float(u.valor),
+                          "var_24h": None if pd.isna(u.var_24h) else float(u.var_24h)}
+    return out
+
+
 def main():
     if "--sin-descarga" not in sys.argv:
         import datos
@@ -319,6 +337,7 @@ def main():
         "modelo": M.VERSION,
         "ultimo_dato": hoy.date().isoformat(),
         "actual": {k: float(df.loc[hoy, k]) for k in ("F", "P", "C")},
+        "lecturas": lecturas_prefectura(hoy),
         "asuncion": asuncion,
         "concepcion": concepcion,
         "pilar": pilar,

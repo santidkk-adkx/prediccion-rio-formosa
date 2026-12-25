@@ -43,6 +43,10 @@ def png(s, path):
     obs = pd.DataFrame(s["observado"]).assign(fecha=lambda d: pd.to_datetime(d.fecha))
     pr = pd.DataFrame(s["pronostico"]).assign(fecha=lambda d: pd.to_datetime(d.fecha))
     ina = pd.DataFrame(s["ina"]).assign(fecha=lambda d: pd.to_datetime(d.fecha))
+    lecturas = s.get("lecturas") or {}
+    for c, x in lecturas.items():  # hoy se dibuja lo que midió Prefectura, no el valor pasado a la escala del INA
+        obs.loc[obs.index[-1], c] = x["valor"]
+    lec = lecturas.get("F")
     ult = obs.iloc[-1]
     fig, ax = plt.subplots(figsize=(11, 6), dpi=110)
     for sp in ("top", "right"):
@@ -60,12 +64,15 @@ def png(s, path):
         ax.plot([ult.fecha] + list(pi.fecha), [ult.F] + list(pi.ina), color=GRIS, lw=1.6, ls=":",
                 label="INA (ajustado a la lectura de hoy)")
     niveles = [(10.73, "Crecida de 1983: 10,73 m", TINTA, "--"), (11.70, "Defensa: 11,70 m", "#1f5f9e", "--")]
-    if s["actual"]["F"] < 8.30:  # por encima, alerta y evacuación ya quedaron atrás
+    if ult.F < 8.30:  # por encima, alerta y evacuación ya quedaron atrás
         niveles = [(7.80, "Alerta 7,80 m", "#c98a00", "-"), (8.30, "Evacuación 8,30 m", "#b0413e", "-")] + niveles
     for nivel, nombre, col, ls in niveles:
         ax.axhline(nivel, color=col, lw=1, ls=ls, alpha=0.75)
         ax.text(obs.fecha.iloc[0], nivel + 0.05, nombre + " (Formosa)", fontsize=9, color=TINTA)
     ax.axvline(ult.fecha, color="#999", lw=0.8)
+    if lec:
+        ax.annotate(f"Prefectura {lec['medido_en'][11:16]}: {lec['valor']:.2f} m".replace(".", ","), (ult.fecha, ult.F),
+                    xytext=(-8, 6), textcoords="offset points", ha="right", fontsize=9, color=TINTA)
     ax.text(ult.fecha, ax.get_ylim()[0] + 0.2, " hoy", fontsize=9, color="#666")
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
     ax.set_ylabel("Altura en la escala de cada puerto (m)")

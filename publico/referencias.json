@@ -1,6 +1,8 @@
 {
  "generado": "2026-12-25T11:17",
- "altura_hoy": 9.95,
+ "altura_hoy": 9.84,
+ "hora_lectura": "6",
+ "altura_escala_ina": 9.95,
  "cateura": null,
  "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
  "referencias": [

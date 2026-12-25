@@ -9,8 +9,8 @@
 <meta name="description" content="Altura del río Paraguay en el puerto de Formosa hoy, pronóstico de la crecida a 14 días, comparación con 1983 y mapa por barrios. Se actualiza tres veces por día. Página personal, no oficial.">
 <link rel="canonical" href="https://santidkk-adkx.github.io/rio-formosa/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Pronóstico no oficial · Río Paraguay en Formosa: 9,95 m">
-<meta property="og:description" content="Hoy 9,95 m (vie 25/12) · mañana 10,12 m. Pronóstico a 14 días y mapa por barrios. Estimación personal, no oficial.">
+<meta property="og:title" content="Pronóstico no oficial · Río Paraguay en Formosa: 9,84 m">
+<meta property="og:description" content="Hoy 9,84 m (vie 25/12, 6 h) · mañana 10,12 m. Pronóstico a 14 días y mapa por barrios. Estimación personal, no oficial.">
 <meta property="og:url" content="https://santidkk-adkx.github.io/rio-formosa/">
 <meta property="og:image" content="https://santidkk-adkx.github.io/rio-formosa/tarjeta.png?v=20261225T1117">
 <meta property="og:image:width" content="1200">
@@ -123,9 +123,10 @@ footer a{color:var(--tinta2)}
 
 <section class="carta" aria-label="Situación de hoy" data-nosnippet>
   <span class="estado"><i aria-hidden="true">!</i>Muy alto</span>
-  <div class="hoy"><b>9,95 m</b><span>hoy, vie 25/12 · +19 cm desde ayer</span></div>
-  <div class="comp igual"><b><i aria-hidden="true">=</i>Como se esperaba</b><p>El pronóstico de ayer esperaba 9,92 m para hoy y el río marcó 9,95 m (3 cm más). El máximo esperado se mantiene en unos 11,38 m.</p></div>
-  <p class="frase">Subió 19 cm en el último día. Se espera que supere la crecida de 1983 (10,73 m) el miércoles 30 de diciembre y que siga alto o subiendo por lo menos hasta el viernes 8 de enero, con un máximo de entre 10,66 y 12,40 m (lo más probable, unos 11,38 m).</p>
+  <div class="hoy"><b>9,84 m</b><span>hoy, vie 25/12, 6 h · +19 cm en 24 horas</span></div>
+  <p class="nota">Es la lectura de Prefectura, sin ajustes. El pronóstico usa la escala diaria del INA, que hoy da 9,95 m (11 cm más): no toda la diferencia con los días que siguen es crecida.</p>
+  <div class="comp igual"><b><i aria-hidden="true">=</i>Como se esperaba</b><p>El pronóstico de ayer esperaba 9,92 m para hoy y el valor del día, en la misma escala, es 9,95 m (3 cm más). El máximo esperado se mantiene en unos 11,38 m.</p></div>
+  <p class="frase">Subió 19 cm en las últimas 24 horas. Se espera que supere la crecida de 1983 (10,73 m) el miércoles 30 de diciembre y que siga alto o subiendo por lo menos hasta el viernes 8 de enero, con un máximo de entre 10,66 y 12,40 m (lo más probable, unos 11,38 m).</p>
   <div class="p83"><b>Próximos riesgos</b><ul><li><b>Crecida de 1983 (10,73 m)</b>: el pronóstico más probable la supera el mié 30/12. Probabilidad de superarla en 7 días <b>80 %</b> y en 2 semanas <b>85 %</b>.</li><li><b>Altura de la defensa (11,70 m)</b>: el pronóstico más probable no llega en 2 semanas. Probabilidad de superarla en 7 días <b>10 %</b> y en 2 semanas <b>40 %</b>.</li></ul></div>
 </section>
 
@@ -144,7 +145,7 @@ footer a{color:var(--tinta2)}
 
 <section class="carta" aria-label="Gráfico">
   <h2>Cómo viene y hacia dónde va</h2>
-  <p class="nota">Tocá el gráfico para ver cada día.</p>
+  <p class="nota">Tocá el gráfico para ver cada día. Hoy es la lectura de Prefectura; los días anteriores, el valor diario del INA.</p>
   <div id="graf"></div>
   <div id="tip" aria-live="polite"></div>
   <div class="ley">
@@ -166,7 +167,7 @@ footer a{color:var(--tinta2)}
 
 <section class="carta" aria-label="Día por día">
   <h2>Día por día</h2>
-  <p class="nota">Altura esperada, cambio respecto del día anterior y rango probable.</p>
+  <p class="nota">Altura esperada en la escala diaria del INA, cambio respecto del día anterior y rango probable.</p>
   <ul class="dias">
 <li><span class="dia">sáb 26/12</span><span class="pt" style="background:#dc3c3d" title="Muy alto"></span><span class="val">10,12 m</span><span class="dif">▲ 17 cm</span><span class="rng">10,03 a 10,25</span></li>
 <li><span class="dia">dom 27/12</span><span class="pt" style="background:#dc3c3d" title="Muy alto"></span><span class="val">10,32 m</span><span class="dif">▲ 20 cm</span><span class="rng">10,19 a 10,51</span></li>
@@ -216,7 +217,7 @@ footer a{color:var(--tinta2)}
 </main>
 
 <script>
-const D = {"obs": [{"f": "2026-12-11", "v": 6.74}, {"f": "2026-12-12", "v": 6.9}, {"f": "2026-12-13", "v": 7.08}, {"f": "2026-12-14", "v": 7.27}, {"f": "2026-12-15", "v": 7.54}, {"f": "2026-12-16", "v": 7.77}, {"f": "2026-12-17", "v": 8.0}, {"f": "2026-12-18", "v": 8.2}, {"f": "2026-12-19", "v": 8.56}, {"f": "2026-12-20", "v": 8.78}, {"f": "2026-12-21", "v": 9.06}, {"f": "2026-12-22", "v": 9.3}, {"f": "2026-12-23", "v": 9.54}, {"f": "2026-12-24", "v": 9.76}, {"f": "2026-12-25", "v": 9.95}], "pron": [{"f": "2026-12-26", "v": 10.12, "a": 10.03, "b": 10.25}, {"f": "2026-12-27", "v": 10.32, "a": 10.19, "b": 10.51}, {"f": "2026-12-28", "v": 10.49, "a": 10.28, "b": 10.77}, {"f": "2026-12-29", "v": 10.63, "a": 10.34, "b": 10.92}, {"f": "2026-12-30", "v": 10.82, "a": 10.49, "b": 11.23}, {"f": "2026-12-31", "v": 11.03, "a": 10.63, "b": 11.51}, {"f": "2027-01-01", "v": 11.14, "a": 10.66, "b": 11.67}, {"f": "2027-01-02", "v": 11.16, "a": 10.64, "b": 11.81}, {"f": "2027-01-03", "v": 11.26, "a": 10.61, "b": 11.91}, {"f": "2027-01-04", "v": 11.25, "a": 10.49, "b": 11.96}, {"f": "2027-01-05", "v": 11.34, "a": 10.55, "b": 12.15}, {"f": "2027-01-06", "v": 11.38, "a": 10.57, "b": 12.22}, {"f": "2027-01-07", "v": 11.36, "a": 10.51, "b": 12.34}, {"f": "2027-01-08", "v": 11.37, "a": 10.35, "b": 12.4}], "niv": {"alerta": 7.8, "evacuacion": 8.3}, "refs": [{"id": "c83", "n": "Crecida 1983", "v": 10.73, "c": "#5c5c5c", "on": true, "e": false}, {"id": "defensa", "n": "Defensa", "v": 11.7, "c": "#1f5f9e", "on": true, "e": false}], "est": [[11.7, "supera la defensa"], [10.73, "supera la de 1983"], [8.3, "muy alto"], [7.8, "alerta"]]};
+const D = {"obs": [{"f": "2026-12-11", "v": 6.74}, {"f": "2026-12-12", "v": 6.9}, {"f": "2026-12-13", "v": 7.08}, {"f": "2026-12-14", "v": 7.27}, {"f": "2026-12-15", "v": 7.54}, {"f": "2026-12-16", "v": 7.77}, {"f": "2026-12-17", "v": 8.0}, {"f": "2026-12-18", "v": 8.2}, {"f": "2026-12-19", "v": 8.56}, {"f": "2026-12-20", "v": 8.78}, {"f": "2026-12-21", "v": 9.06}, {"f": "2026-12-22", "v": 9.3}, {"f": "2026-12-23", "v": 9.54}, {"f": "2026-12-24", "v": 9.76}, {"f": "2026-12-25", "v": 9.84}], "pron": [{"f": "2026-12-26", "v": 10.12, "a": 10.03, "b": 10.25}, {"f": "2026-12-27", "v": 10.32, "a": 10.19, "b": 10.51}, {"f": "2026-12-28", "v": 10.49, "a": 10.28, "b": 10.77}, {"f": "2026-12-29", "v": 10.63, "a": 10.34, "b": 10.92}, {"f": "2026-12-30", "v": 10.82, "a": 10.49, "b": 11.23}, {"f": "2026-12-31", "v": 11.03, "a": 10.63, "b": 11.51}, {"f": "2027-01-01", "v": 11.14, "a": 10.66, "b": 11.67}, {"f": "2027-01-02", "v": 11.16, "a": 10.64, "b": 11.81}, {"f": "2027-01-03", "v": 11.26, "a": 10.61, "b": 11.91}, {"f": "2027-01-04", "v": 11.25, "a": 10.49, "b": 11.96}, {"f": "2027-01-05", "v": 11.34, "a": 10.55, "b": 12.15}, {"f": "2027-01-06", "v": 11.38, "a": 10.57, "b": 12.22}, {"f": "2027-01-07", "v": 11.36, "a": 10.51, "b": 12.34}, {"f": "2027-01-08", "v": 11.37, "a": 10.35, "b": 12.4}], "niv": {"alerta": 7.8, "evacuacion": 8.3}, "refs": [{"id": "c83", "n": "Crecida 1983", "v": 10.73, "c": "#5c5c5c", "on": true, "e": false}, {"id": "defensa", "n": "Defensa", "v": 11.7, "c": "#1f5f9e", "on": true, "e": false}], "est": [[11.7, "supera la defensa"], [10.73, "supera la de 1983"], [8.3, "muy alto"], [7.8, "alerta"]]};
 const NIV = D.niv;
 const MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const DIAS = ["dom","lun","mar","mié","jue","vie","sáb"];
