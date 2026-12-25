@@ -102,17 +102,19 @@ const MES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 const fd = s => { const [y, mo, d] = s.split('-').map(Number); return d + ' ' + MES[mo - 1]; };
 const toD = s => { const [y, mo, d] = s.split('-').map(Number); return new Date(y, mo - 1, d); };
 
-const A = S.actual, X = S.cruces, pr = S.pronostico, ult = pr[pr.length - 1];
+const A = S.actual, LEC = S.lecturas || {}, med = c => LEC[c] ? LEC[c].valor : A[c], hora = c => LEC[c] ? ', Prefectura ' + LEC[c].medido_en.slice(11, 16) : '';
+for (const c in LEC) S.observado[S.observado.length - 1][c] = LEC[c].valor;  // hoy se dibuja lo medido
+const X = S.cruces, pr = S.pronostico, ult = pr[pr.length - 1];
 $('sub').textContent = `Último dato de Prefectura: ${fd(S.ultimo_dato)}. Combina un modelo propio (Puerto Pilcomayo aguas arriba, Corrientes por el remanso del Paraná y lluvias en la cuenca) con el pronóstico oficial del INA. Actualizado ${S.generado.replace('T', ' ')}.`;
 const primera = v => { const p = pr.find(p => p.central >= v); return p ? fd(p.fecha) : null; };
-const BAJO = A.F < 8.3;  // por encima, alerta y evacuación ya quedaron atrás
-const cruceDe = (v, n) => A.F >= v ? ['Superada', n, true] : [primera(v) || 'No en 14 días', 'Cruce de ' + n, !!primera(v)];
+const BAJO = med('F') < 8.3;  // por encima, alerta y evacuación ya quedaron atrás
+const cruceDe = (v, n) => med('F') >= v ? ['Superada', n, true] : [primera(v) || 'No en 14 días', 'Cruce de ' + n, !!primera(v)];
 const k = [
-  [m(A.F) + ' m', BAJO ? 'Formosa hoy (alerta 7,80 · evacuación 8,30)' : 'Formosa hoy', A.F >= 7.8],
+  [m(med('F')) + ' m', 'Formosa hoy' + hora('F') + (BAJO ? ' (alerta 7,80 · evacuación 8,30)' : ''), med('F') >= 7.8],
   [m(X.pico_central) + ' m', 'Máximo previsto en 14 días, al ' + fd(X.fecha_pico_central), X.pico_central >= 8.3],
   ...(BAJO ? [[X.evacuacion_central ? fd(X.evacuacion_central) : 'No en 14 días', 'Cruce de la evacuación (rango ' + (X.evacuacion_p90 ? fd(X.evacuacion_p90) : '–') + ' a ' + (X.evacuacion_p10 ? fd(X.evacuacion_p10) : 'más tarde') + ')', !!X.evacuacion_central]] : [cruceDe(10.73, 'la crecida de 1983 (10,73)'), cruceDe(11.7, 'la defensa (11,70)')]),
-  [m(A.P) + ' m', 'Pilcomayo hoy (su evacuación: 6,00)', A.P >= 6],
-  [m(A.C) + ' m', 'Corrientes hoy (su evacuación: 7,00)', A.C >= 7],
+  [m(med('P')) + ' m', 'Pilcomayo hoy' + hora('P') + ' (su evacuación: 6,00)', med('P') >= 6],
+  [m(med('C')) + ' m', 'Corrientes hoy' + hora('C') + ' (su evacuación: 7,00)', med('C') >= 7],
 ];
 $('kpis').innerHTML = k.map(([v, t, h]) => `<div class="kpi${h ? ' hot' : ''}"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('');
 
@@ -122,9 +124,9 @@ const SER = [
 $('leg').innerHTML = SER.map(([n, c, st]) => `<span><i style="border-top-style:${st};border-color:var(${c})"></i>${n}</span>`).join('');
 
 const obs = S.observado.map(o => ({ d: toD(o.fecha), ...o }));
-const pf = [{ d: toD(S.ultimo_dato), central: A.F, p10: A.F, p90: A.F }, ...pr.map(p => ({ d: toD(p.fecha), ...p }))];
-const ina = [{ d: toD(S.ultimo_dato), v: A.F }, ...pr.filter(p => p.ina != null).map(p => ({ d: toD(p.fecha), v: p.ina }))];
-const prop = [{ d: toD(S.ultimo_dato), v: A.F }, ...pr.map(p => ({ d: toD(p.fecha), v: p.propio }))];
+const pf = [{ d: toD(S.ultimo_dato), central: med('F'), p10: med('F'), p90: med('F') }, ...pr.map(p => ({ d: toD(p.fecha), ...p }))];
+const ina = [{ d: toD(S.ultimo_dato), v: med('F') }, ...pr.filter(p => p.ina != null).map(p => ({ d: toD(p.fecha), v: p.ina }))];
+const prop = [{ d: toD(S.ultimo_dato), v: med('F') }, ...pr.map(p => ({ d: toD(p.fecha), v: p.propio }))];
 const svg = $('svg'), tip = $('tip');
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const DIA = 864e5, HOY = toD(S.ultimo_dato).getTime(), FIN = pf[pf.length - 1].d.getTime(), INI = obs[0].d.getTime();
@@ -269,7 +271,7 @@ $('valid').innerHTML = '<thead><tr><th>Horizonte</th><th>Modelo</th><th>Sin camb
 
 $('limites').innerHTML = [
   `Esta crecida va más allá de todo lo registrado en los datos desde 1988 (Formosa nunca estuvo tan por debajo del nivel que marcan Pilcomayo y Corrientes): el modelo extrapola, y en los 6 episodios parecidos de 2006–2025 erró unos 34 cm a 7 días y 52 cm a 14 días. La banda lo tiene en cuenta.`,
-  `La altura de hoy, cuando sale de la lectura de Prefectura (antes de que la cargue el INA), se pasa a la escala del INA: en Formosa la serie del INA da unos 5 a 9 cm más que la lectura de Prefectura de la misma hora, y en Pilcomayo y Corrientes unos 5 a 8 cm menos.`,
+  `La altura de hoy que se muestra es la lectura de Prefectura, sin ajustes. Para calcular, el modelo usa el valor diario del INA (hoy ${m(A.F)} m) o, si todavía no está, lo estima con la diferencia de los últimos días. En esta crecida el INA da en Formosa 10 a 20 cm más que la lectura de las 6; en Pilcomayo y Corrientes, casi lo mismo.`,
   `El INA pronostica solo hasta ${fd(S.ina_P.length ? S.ina_P[S.ina_P.length - 1].fecha : S.ultimo_dato)}; después el combinado sigue al modelo propio con la misma diferencia que tenía ese último día.`,
   `La lluvia futura es el promedio de los modelos GFS y ECMWF (de Open-Meteo o, si no responde, directo de los datos abiertos de NOAA y ECMWF), actualizados en cada corrida; en los primeros 3 días se suma el WRF de 4 km del Servicio Meteorológico Nacional, que ve mejor las tormentas locales. Todos se equivocan bastante en la ubicación de las tormentas. La lluvia de hoy, que todavía no está medida, también sale de ese pronóstico.`,
   `NASA POWER publica la lluvia con 2 a 4 días de atraso; esos días se completan con la lluvia medida por cuenca del INA (pluviómetros, o CPC si faltan), llevada a la escala de NASA POWER${S.lluvia_completada_ina && Object.keys(S.lluvia_completada_ina).length ? ` (esta corrida: ${Object.entries(S.lluvia_completada_ina).map(([g,v]) => `${g} ${v.dias} días, ${String(v.mm).replace('.',',')} mm`).join('; ')})` : ''}. Lo que todavía falta (el día de hoy, el Pantanal) va como 0.`,
