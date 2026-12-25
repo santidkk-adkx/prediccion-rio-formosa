@@ -4,12 +4,16 @@ aviso(A) mira la altura OBSERVADA en el puerto de Asunción (no el pronóstico) 
 mientras no alcance las piletas. Es un cálculo por alturas: no confirma un derrame. Si un
 organismo lo confirma, cargar DERRAME_CONFIRMADO y el aviso sale aunque el río esté más bajo.
 
+previo(A, hoy) es el aviso anticipado, 40 cm antes de LLEGA: va solo a la notificación de Santiago
+(campo "cateura_previo" de publico/referencias.json) y nunca se muestra en la página.
+
 Alturas (diciembre de 2026): 7,70 m en Asunción = cota 61,8 y piletas entre las cotas 64 y 65
 (Municipalidad de Asunción), o sea 9,90 a 10,90 m; el MADES estima que el agua entra con ~11,5 m.
 """
 import pandas as pd
 
 LLEGA = 9.90    # cota 64: el río toca la pileta más baja
+PREVIO = 9.50   # 40 cm antes de LLEGA: aviso anticipado, solo en la notificación
 SUPERA = 10.90  # cota 65: podría pasar por encima del borde
 DERRAME_CONFIRMADO = None  # p. ej. {"fecha": "2026-12-28", "fuente": "MADES", "url": "https://..."}
 
@@ -37,13 +41,32 @@ def dilucion(horas=24, parte_del_rio=1.0):
     return CAUDAL * parte_del_rio / (VOLUMEN_M3 / (horas * 3600))
 
 
+def _limpia(A, hoy):
+    """Observado hasta `hoy`, sin los saltos que se toman como error de lectura."""
+    a = A.dropna().sort_index()[:hoy]
+    return a[~(a.diff().abs() > SALTO_MAX)]
+
+
+def previo(A, hoy):
+    """Última altura observada en Asunción y si ya está a 40 cm o menos de las piletas.
+
+    Siempre devuelve el estado (salvo sin datos: None), para que se note si la lectura quedó vieja.
+    """
+    hoy = pd.Timestamp(hoy)
+    a = _limpia(A, hoy)
+    if not len(a):
+        return None
+    altura = round(float(a.iloc[-1]), 2)
+    return {"activo": altura >= PREVIO, "altura": altura, "fecha": a.index[-1].strftime("%Y-%m-%d"),
+            "dias_sin_lectura": (hoy - a.index[-1]).days, "umbral": PREVIO, "llega": LLEGA,
+            "faltan_cm": max(0, round((LLEGA - altura) * 100))}
+
+
 def aviso(A, hoy):
     """A: serie diaria observada en Asunción. Devuelve el aviso o None si no ocurrió."""
     hoy = pd.Timestamp(hoy)
     dmin, dmax = dias_viaje()
-    a = A.dropna().sort_index()
-    a = a[:hoy]
-    a = a[~(a.diff().abs() > SALTO_MAX)]
+    a = _limpia(A, hoy)
     # sigue visible hasta que pase por Formosa la última agua que tocó las piletas
     recientes = a[hoy - pd.Timedelta(days=int(dmax) + 1):]
     alto = recientes[recientes >= LLEGA]
