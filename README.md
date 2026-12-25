@@ -150,7 +150,7 @@ Herramienta de seguimiento personal, no aviso oficial.
 
 ## Página para compartir (`publico/`)
 
-`familia.py` genera una versión simple, pensada para el celular: semáforo, tres números (mañana, en una semana, pico esperado con su rango y fechas), probabilidad de superar la crecida de 1983, gráfico táctil con las líneas de la crecida de 1983 y la defensa de la ciudad (y las de alerta y evacuación, solo con el río por debajo de 8,30 m), referencias con su probabilidad de superarlas y lista día por día. También genera `tarjeta.png`, la vista previa que muestra WhatsApp al pegar el link. Se publica en un repo público aparte con GitHub Pages; la dirección se configura en `URL_PUBLICA`.
+`familia.py` genera una versión simple, pensada para el celular: etiqueta de estado con su explicación (por debajo de alerta, nivel de alerta, supera evacuación, récord histórico, al tope de la defensa), cartel de declaración oficial de emergencia (oculto; se carga a mano en `DECLARACION`), tres números (mañana, en una semana, pico esperado con su rango y fechas), probabilidad de superar la crecida de 1983, gráfico táctil con las líneas de la crecida de 1983 y la defensa de la ciudad (y las de alerta y evacuación, solo con el río por debajo de 8,30 m), referencias con su probabilidad de superarlas y lista día por día. También genera `tarjeta.png`, la vista previa que muestra WhatsApp al pegar el link. Se publica en un repo público aparte con GitHub Pages; la dirección se configura en `URL_PUBLICA`.
 
 ### Referencias (`referencias.json`)
 

@@ -42,14 +42,20 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
          "septiembre", "octubre", "noviembre", "diciembre"]
 
 AZUL = "#257de0"
-ESTADOS = {  # estado: (color, color del texto sobre el color, icono, etiqueta)
-    "normal": ("#0aac23", "#ffffff", "✓", "Normal"),
-    "alerta": ("#fbb315", "#0b0b0b", "!", "Alerta"),
-    # por encima de 8,30 m la marca de evacuación ya pasó: el estado sigue por los próximos riesgos
-    "evacuacion": ("#dc3c3d", "#ffffff", "!", "Muy alto"),
-    "c83": ("#8e1b1c", "#ffffff", "!", "Supera la de 1983"),
-    "defensa": ("#4a0d2b", "#ffffff", "!", "Supera la defensa"),
+ESTADOS = {  # estado: (color, color del texto sobre el color, icono, etiqueta de hoy, texto en los días del pronóstico)
+    "normal": ("#0aac23", "#ffffff", "✓", "Por debajo de alerta", "por debajo de alerta"),
+    "alerta": ("#fbb315", "#0b0b0b", "!", "Nivel de alerta", "sobre el nivel de alerta"),
+    "evacuacion": ("#dc3c3d", "#ffffff", "!", "Supera evacuación", "sobre el nivel de evacuación"),
+    "c83": ("#8e1b1c", "#ffffff", "!", "Récord histórico", "sobre el récord de 1983"),
+    # "al tope" y no "supera": 11,70 m es el valor oficial más bajo, hay fuentes que dan 12 m
+    "defensa": ("#4a0d2b", "#ffffff", "!", "Al tope de la defensa", "al tope de la defensa"),
 }
+
+# Declaración oficial de emergencia o desastre que incluya a la ciudad de Formosa. Se carga a mano,
+# después de verificar la fuente, con las palabras de la norma. None: el cartel no aparece. Ejemplo:
+# {"texto": "Emergencia hídrica declarada", "organismo": "Municipalidad de Formosa",
+#  "fecha": "2026-12-28", "url": "https://...", "hasta": "2027-03-28"}   ("hasta" es opcional)
+DECLARACION = None
 
 
 def _d(s):
@@ -116,7 +122,7 @@ def referencias(s, f0):
         h = r.get("altura")
         x = {k: r.get(k) for k in ("id", "nombre", "corto", "altura", "tipo", "incertidumbre", "visible",
                                    "color", "texto", "fuentes")}
-        x["ya_superada"] = h is not None and f0 >= h
+        x["ya_superada"] = h is not None and f0 > h
         x["prob"] = None
         x["fecha_central"] = None
         if h is not None and not x["ya_superada"]:
@@ -145,13 +151,49 @@ def _altura_ref(rid):
 def estado(v, niv):
     for rid in ("defensa", "c83"):
         h = _altura_ref(rid)
-        if h is not None and v >= h:
+        if h is not None and (v > h if rid == "c83" else v >= h):  # igualar 1983 no es récord
             return rid
     if v >= niv["evacuacion"]:
         return "evacuacion"
     if v >= niv["alerta"]:
         return "alerta"
     return "normal"
+
+
+def detalle_estado(e, v, niv):
+    """Renglón debajo de la etiqueta: respecto de qué altura y por cuánto."""
+    def dif(h):
+        d = round((v - h) * 100)
+        return f"{d} cm" if d < 100 else f"{_m(d / 100)} m"
+
+    if e == "defensa":
+        return (f"El río llegó a {_m(_altura_ref('defensa'))} m, la altura oficial más baja del tope de la defensa. "
+                "No confirma que el agua haya pasado.")
+    if e == "c83":
+        h = _altura_ref("c83")
+        return f"{dif(h)} por encima de la crecida de 1983 ({_m(h)} m), que era la mayor registrada en Formosa."
+    if e == "normal":
+        return f"El nivel de alerta es {_m(niv['alerta'])} m."
+    h = niv[e]
+    nombre = {"alerta": "alerta", "evacuacion": "evacuación"}[e]
+    if round((v - h) * 100) == 0:
+        return f"Justo en el nivel de {nombre} ({_m(h)} m)."
+    return f"{dif(h)} por encima del nivel de {nombre} ({_m(h)} m)."
+
+
+def cartel_declaracion(hoy, d=None):
+    """Cartel de la declaración oficial. Vacío si no hay, si venció o si le falta algún dato."""
+    d = d or DECLARACION
+    if not d:
+        return ""
+    if not all(d.get(k) for k in ("texto", "organismo", "fecha", "url")) or not d["url"].startswith("https://"):
+        print("declaración oficial incompleta: no se muestra")
+        return ""
+    if d.get("hasta") and hoy > d["hasta"]:
+        return ""
+    f = _d(d["fecha"])
+    return (f'<p class="decl"><b>{_esc(d["texto"])}</b> {_esc(d["organismo"])}, {f.day}/{f.month}/{f.year}. '
+            f'<a href="{_esc(d["url"])}" target="_blank" rel="noopener">Ver la declaración</a></p>')
 
 
 def lectura(s, puerto="F"):
@@ -404,10 +446,10 @@ def _escalones(niv):
 
 
 SIGNIFICADO = {
-    "alerta": "Alerta: el río está alto y hay que estar atentos.",
-    "evacuacion": "Muy alto: desde esta altura empiezan las evacuaciones en las zonas bajas.",
-    "c83": "Supera la crecida de 1983, la mayor registrada en Formosa.",
-    "defensa": "Supera la altura de la defensa: el agua podría pasar por encima.",
+    "alerta": "Nivel de alerta: el río está alto y hay que estar atentos.",
+    "evacuacion": "Nivel de evacuación: desde esta altura empiezan las evacuaciones en las zonas bajas.",
+    "c83": "Crecida de 1983, la mayor registrada en Formosa antes de la actual. Por encima es récord histórico.",
+    "defensa": "Tope de la defensa, según el valor oficial más bajo (otras fuentes dan 12 m). Desde acá el agua podría pasar por encima.",
 }
 
 
@@ -416,7 +458,7 @@ def items_niveles(r):
     for e, h in reversed(_escalones(r["niveles"])):
         if e == "alerta" and r["f0"] >= r["niveles"]["evacuacion"]:
             continue  # ya quedó atrás
-        ya = " <b>Ya se superó.</b>" if r["f0"] >= h else ""
+        ya = " <b>Ya se superó.</b>" if r["f0"] > h else ""
         out.append(f'<dt><span class="sw" style="background:{ESTADOS[e][0]}"></span>{_m(h)} m</dt><dd>{SIGNIFICADO[e]}{ya}</dd>')
     return "\n    ".join(out)
 
@@ -428,8 +470,11 @@ def html(s, path, r):
     refs = [{"id": x["id"], "n": x["corto"], "v": x["altura"], "c": x["color"], "on": x["visible"],
              "e": x["tipo"] == "estimado"} for x in r["refs"] if x["altura"] is not None]
     datos = {"obs": obs, "pron": pron, "niv": s["niveles"], "refs": refs,
-             "est": [[h, ESTADOS[e][3].lower()] for e, h in _escalones(s["niveles"])]}
-    col, tinta, icono, etiqueta = ESTADOS[r["estado"]]
+             "est": [[h + 0.001 if e == "c83" else h, ESTADOS[e][4]] for e, h in _escalones(s["niveles"])],
+             "est0": ESTADOS["normal"][4]}
+    col, tinta, icono, etiqueta, _ = ESTADOS[r["estado"]]
+    if r["estado"] == "evacuacion" and r["f0"] == r["niveles"]["evacuacion"]:
+        etiqueta = "Nivel de evacuación"  # justo en la marca: todavía no la supera
     m, w, pk = r["manana"], r["semana"], r["pico"]
     signo = "+" if r["cambio_cm"] > 0 else ""
 
@@ -442,7 +487,7 @@ def html(s, path, r):
         flecha = "▲" if d > 0 else ("▼" if d < 0 else "＝")
         filas.append(
             f'<li><span class="dia">{_corta(p["fecha"])}</span>'
-            f'<span class="pt" style="background:{ESTADOS[e][0]}" title="{ESTADOS[e][3]}"></span>'
+            f'<span class="pt" style="background:{ESTADOS[e][0]}" title="{ESTADOS[e][4]}"></span>'
             f'<span class="val">{_m(p["central"])} m</span>'
             f'<span class="dif">{flecha} {abs(d)} cm</span>'
             f'<span class="rng">{_m(p["p10"])} a {_m(p["p90"])}</span></li>')
@@ -461,6 +506,8 @@ def html(s, path, r):
         "__COMPARTIR__": "https://wa.me/?text=" + quote(TEXTO_COMPARTIR + URL_PUBLICA),
         "__IMG__": f"{URL_PUBLICA}tarjeta.png?v={version}",
         "__COLOR__": col, "__TINTA__": tinta, "__ICONO__": icono, "__ETIQUETA__": etiqueta,
+        "__DETALLE__": detalle_estado(r["estado"], r["f0"], r["niveles"]),
+        "__DECLARACION__": cartel_declaracion(r["hoy"]),
         "__HOY__": _m(r["f0"]), "__FECHA_HOY__": cuando(r), "__ESCALA__": nota_escala(r),
         "__CAMBIO__": f"{signo}{r['cambio_cm']} cm {r['lapso']}",
         "__FRASE__": r["frase"],
@@ -486,7 +533,9 @@ def html(s, path, r):
 
 # ---------------------------------------------------------------- tarjeta para WhatsApp
 def tarjeta(s, path, r):
-    col, tinta, icono, etiqueta = ESTADOS[r["estado"]]
+    col, tinta, icono, etiqueta, _ = ESTADOS[r["estado"]]
+    if r["estado"] == "evacuacion" and r["f0"] == r["niveles"]["evacuacion"]:
+        etiqueta = "Nivel de evacuación"  # justo en la marca: todavía no la supera
     fig = plt.figure(figsize=(12, 6.3), dpi=100)
     fig.patch.set_facecolor("#ffffff")
     ax = fig.add_axes([0, 0, 1, 1])
