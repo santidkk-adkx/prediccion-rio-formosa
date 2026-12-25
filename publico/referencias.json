@@ -4,6 +4,15 @@
  "hora_lectura": "18",
  "altura_escala_ina": 9.915,
  "cateura": null,
+ "cateura_previo": {
+  "activo": false,
+  "altura": 9.01,
+  "fecha": "2026-12-25",
+  "dias_sin_lectura": 0,
+  "umbral": 9.5,
+  "llega": 9.9,
+  "faltan_cm": 89
+ },
  "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
  "referencias": [
   {
