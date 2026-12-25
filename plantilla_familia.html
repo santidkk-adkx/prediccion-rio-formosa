@@ -38,6 +38,10 @@ header p{margin:4px 0 0;font-size:14px;color:#c9d6e8}
 .carta{background:var(--carta);border-radius:16px;padding:18px;margin-top:14px;box-shadow:0 1px 2px rgba(11,11,11,.06)}
 .estado{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;border-radius:999px;font-weight:700;font-size:15px;background:__COLOR__;color:__TINTA__}
 .estado i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.35);font-size:14px}
+.det{margin:6px 0 0;font-size:15px;line-height:1.4;color:var(--tinta2)}
+.decl{margin:10px 0 0;padding:10px 12px;border-radius:12px;border:2px solid #8e1b1c;font-size:14px;line-height:1.4;color:var(--tinta2)}
+.decl b{display:block;font-size:16px;color:#8e1b1c}
+.decl a{color:inherit}
 .hoy{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:12px}
 .hoy b{font-size:56px;line-height:1;font-weight:700;letter-spacing:-1px}
 .hoy span{color:var(--tinta2);font-size:15px}
@@ -123,6 +127,8 @@ footer a{color:var(--tinta2)}
 
 <section class="carta" aria-label="Situación de hoy" data-nosnippet>
   <span class="estado"><i aria-hidden="true">__ICONO__</i>__ETIQUETA__</span>
+  <p class="det">__DETALLE__</p>
+  __DECLARACION__
   <div class="hoy"><b>__HOY__ m</b><span>hoy, __FECHA_HOY__ · __CAMBIO__</span></div>
   <p class="nota">__ESCALA__</p>
   __COMP__
@@ -272,7 +278,7 @@ function dibujar(){
     cur.setAttribute("visibility","visible");
     caja.querySelector("#cl").setAttribute("x1", x(i)); caja.querySelector("#cl").setAttribute("x2", x(i));
     caja.querySelector("#cc").setAttribute("cx", x(i)); caja.querySelector("#cc").setAttribute("cy", y(p.v));
-    const est = (D.est.find(e => p.v >= e[0]) || [0, "normal"])[1];
+    const est = (D.est.find(e => p.v >= e[0]) || [0, D.est0])[1];
     tip.innerHTML = p.tipo === "obs"
       ? `<b>${fd(p.f).t}${i===iHoy?" (hoy)":""}: ${m(p.v)} m</b> medido · ${est}`
       : `<b>${fd(p.f).t}: ${m(p.v)} m</b> pronóstico · podría estar entre ${m(p.a)} y ${m(p.b)} m · ${est}`;
