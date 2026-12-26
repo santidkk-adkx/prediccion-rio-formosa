@@ -1,8 +1,8 @@
 {
- "generado": "2026-12-26T17:17",
- "altura_hoy": 10.05,
- "hora_lectura": "12",
- "altura_escala_ina": 10.11,
+ "generado": "2026-12-26T23:17",
+ "altura_hoy": 10.14,
+ "hora_lectura": "18",
+ "altura_escala_ina": 10.135,
  "cateura": null,
  "cateura_previo": {
   "activo": false,
@@ -23,9 +23,9 @@
    "incertidumbre": null,
    "ya_superada": false,
    "prob": {
-    "3": 0.23334185175720157,
-    "7": 0.6750016249918747,
-    "14": 0.7000013636301652
+    "3": 0.2555638270685867,
+    "7": 0.6812519921750481,
+    "14": 0.7181843801419981
    },
    "fecha_central": "2026-12-31"
   },
@@ -39,7 +39,7 @@
    "prob": {
     "3": 0.025,
     "7": 0.025,
-    "14": 0.3228590775454929
+    "14": 0.33226021851542464
    },
    "fecha_central": null
   }
