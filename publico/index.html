@@ -218,6 +218,8 @@ footer a{color:var(--tinta2)}
   <a href="https://www.smn.gob.ar/" rel="noopener">SMN</a></p>
   <p>Datos: alturas de Prefectura Naval vía INA y rioalert; pronóstico del INA; lluvia de NASA POWER, Open-Meteo (CC BY 4.0),
   SMN e INA. <a href="metodo/">Cómo se calcula, código y fuentes →</a></p>
+  <p><b>Visitas.</b> Se cuenta cuántas veces se abre la página, sin cookies ni datos tuyos, con el servicio Abacus, que como
+  cualquier sitio ve tu dirección IP al conectarse.</p>
   <p><b>Contacto.</b> Por consultas o correcciones, escribime en X: <a href="https://x.com/Santiago8spo" target="_blank" rel="noopener">@Santiago8spo</a>. No es un canal de emergencias.</p>
 </footer>
 </main>
@@ -338,6 +340,19 @@ function dibujar(){
 
 dibujar();
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(dibujar, 150); });
+
+// ---------- Contador de visitas ----------
+// Suma una apertura al día y al mes en Abacus (gratis, sin cuenta). No usa cookies ni guarda nada en el
+// dispositivo. No cuenta recargas ni copias de prueba, y si el servicio no responde la página sigue igual.
+// Los números se ven en https://santidkk-adkx.github.io/rio-formosa/visitas/
+(() => {
+  if (location.hostname !== "santidkk-adkx.github.io" || navigator.webdriver) return;
+  if (performance.getEntriesByType?.("navigation")[0]?.type === "reload") return;
+  const dia = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); // hora argentina
+  for (const clave of [dia, dia.slice(0, 7)])
+    fetch(`https://abacus.jasoncameron.dev/hit/rio-formosa/pagina-${clave}`,
+      { mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer", keepalive: true }).catch(() => {});
+})();
 </script>
 </body>
 </html>
