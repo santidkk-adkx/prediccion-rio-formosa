@@ -1,17 +1,17 @@
 {
- "generado": "2026-12-25T23:17",
- "altura_hoy": 9.92,
- "hora_lectura": "18",
- "altura_escala_ina": 9.915,
+ "generado": "2026-12-26T11:17",
+ "altura_hoy": 10.0,
+ "hora_lectura": "3",
+ "altura_escala_ina": 10.14,
  "cateura": null,
  "cateura_previo": {
   "activo": false,
-  "altura": 9.01,
-  "fecha": "2026-12-25",
+  "altura": 9.09,
+  "fecha": "2026-12-26",
   "dias_sin_lectura": 0,
   "umbral": 9.5,
   "llega": 9.9,
-  "faltan_cm": 89
+  "faltan_cm": 81
  },
  "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
  "referencias": [
@@ -23,9 +23,9 @@
    "incertidumbre": null,
    "ya_superada": false,
    "prob": {
-    "3": 0.10001285695918682,
-    "7": 0.7285753060670551,
-    "14": 0.8384627810555297
+    "3": 0.30001399972000586,
+    "7": 0.9147060899641762,
+    "14": 0.9147060899641762
    },
    "fecha_central": "2026-12-30"
   },
@@ -38,8 +38,8 @@
    "ya_superada": false,
    "prob": {
     "3": 0.025,
-    "7": 0.025,
-    "14": 0.418920489404083
+    "7": 0.14000859991400183,
+    "14": 0.4000013333303706
    },
    "fecha_central": null
   }
