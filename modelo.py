@@ -45,18 +45,57 @@ GFS_GRUPOS = {
 }
 # Nombre de la versión del modelo, que rangos.py guarda con cada corrida. Cambiarlo en todo cambio que
 # altere el pronóstico, el rango o las probabilidades, para no mezclar versiones al medir el acierto.
-VERSION = "2026-12-22 INA respaldo"
+VERSION = "2026-12-27 pesos vigentes"
 
 NIVELES = {"alerta": 7.80, "evacuacion": 8.30}
 
 
 # ---------------------------------------------------------------- datos
+# Control de las lecturas recientes. El río no salta: en 1433 días con Formosa arriba de 7 m (1989-2026),
+# la altura se apartó una sola vez más de 25 cm (26, el 15/4/1998) de la que daba la última lectura más
+# el ritmo de los tres días anteriores; en Pilcomayo, el máximo fue 32 cm. Una lectura que se aparta más
+# que DESVIO_MAX (m por día transcurrido) suele ser un error de carga, como 12,20 por 10,20, y con ella
+# todo el pronóstico sube o baja lo mismo: no se usa y queda en LECTURAS_DUDOSAS, para avisar y mostrarla
+# aparte. El límite crece con los días sin lectura; así, si el salto fuera real, se acepta al repetirse.
+DESVIO_MAX = {57: 0.25, 55: 0.35, 19: 0.75}
+LECTURAS_DUDOSAS = []
+
+
+def esperable(s, dia):
+    """(altura que cabe esperar el día `dia`, días desde la última lectura): la última lectura anterior
+    más el ritmo de los tres días previos. None si no hay lecturas en los 10 días anteriores."""
+    a = s[(s.index < dia) & (s.index >= dia - pd.Timedelta(days=10))].dropna()
+    if not len(a):
+        return None
+    ult, n = a.index[-1], (dia - a.index[-1]).days
+    b = a[a.index <= ult - pd.Timedelta(days=3)]
+    ritmo = (a.iloc[-1] - b.iloc[-1]) / (ult - b.index[-1]).days if len(b) else 0.0
+    return float(a.iloc[-1] + ritmo * min(n, 2)), n
+
+
+def lectura_dudosa(sid, s, dia, valor, medido_en=None, leido=None):
+    """¿`valor` (en la escala de la serie diaria s) se aparta demasiado de lo esperable para ese día?
+    Si es así, la anota en LECTURAS_DUDOSAS con lo que se leyó (`leido`) y su hora."""
+    e = esperable(s, dia)
+    if e is None or abs(valor - e[0]) <= DESVIO_MAX[sid] * e[1]:
+        return False
+    x = {"puerto": datos_nombre(sid), "medido_en": medido_en or dia.date().isoformat(),
+         "fuente": "Prefectura" if medido_en else "INA",
+         "valor": round(float(valor if leido is None else leido), 2), "esperable": round(e[0], 2)}
+    if x not in LECTURAS_DUDOSAS:
+        LECTURAS_DUDOSAS.append(x)
+    return True
+
+
 def _altura(sid):
     d = json.load(open(DATA / f"obs_{sid}.json"))
     # Día hidrológico argentino: UTC−3 fijo (evita los saltos del horario de verano 2007-09)
     t = (pd.to_datetime([x["timestart"] for x in d], utc=True).tz_localize(None)
          - pd.Timedelta(hours=3)).normalize()
     s = pd.Series([x["valor"] for x in d], index=t).groupby(level=0).mean()
+    for dia in s.index[-3:]:
+        if lectura_dudosa(sid, s, dia, s[dia]):
+            s = s.drop(dia)
     # respaldo: lectura de Prefectura más nueva que el INA (ver datos.alturas_respaldo)
     r = DATA / "respaldo_pna.json"
     if r.exists():
@@ -68,10 +107,12 @@ def _altura(sid):
             # (el INA carga un valor diario; la lectura de la tarde es más nueva)
             if dia > s.index.max() or (dia == s.index.max() and hora >= 18):
                 dif, n = diferencia_escala(sid, s, u)
-                s.loc[dia] = round(float(u["valor"]) + dif, 3)
-                RESPALDO_USADO[sid] = {**{k: u[k] for k in ("medidoEn", "valor")},
-                                       "diferencia_escala_m": round(dif, 3), "pares": n,
-                                       "valor_escala_ina": float(s.loc[dia])}
+                v = round(float(u["valor"]) + dif, 3)
+                if not lectura_dudosa(sid, s, dia, v, u["medidoEn"], u["valor"]):
+                    s.loc[dia] = v
+                    RESPALDO_USADO[sid] = {**{k: u[k] for k in ("medidoEn", "valor")},
+                                           "diferencia_escala_m": round(dif, 3), "pares": n,
+                                           "valor_escala_ina": float(s.loc[dia])}
     return s.sort_index()
 
 
@@ -99,6 +140,7 @@ def diferencia_escala(sid, s, u, max_pares=10):
 
 
 RESPALDO_USADO = {}
+ARRASTRADAS = {}  # Pilcomayo o Corrientes sin lectura de hoy: fecha de la última, que se repite
 
 
 def datos_nombre(sid):
@@ -294,8 +336,20 @@ def _pilar():
 
 
 def cargar():
+    LECTURAS_DUDOSAS.clear()
+    RESPALDO_USADO.clear()
     df = pd.concat({"F": _altura(57), "P": _altura(55), "C": _altura(19)}, axis=1, sort=True).asfreq("D")
-    df = df.interpolate(limit=3)  # huecos cortos de lectura
+    df = df.interpolate(limit=3, limit_area="inside")  # huecos cortos entre dos lecturas
+    # Si falta la última de Formosa, el pronóstico parte del último día que la tiene: repetirla como si
+    # fuera la de hoy baja toda la curva lo que el río subió desde entonces. En Pilcomayo y Corrientes sí
+    # se repite, hasta 3 días, y se avisa.
+    hoy = df.F.last_valid_index()
+    ARRASTRADAS.clear()
+    for c in ("P", "C"):
+        ult = df[c].last_valid_index()
+        if ult < hoy:
+            df.loc[(df.index > ult) & (df.index <= ult + pd.Timedelta(days=3)), c] = df.loc[ult, c]
+            ARRASTRADAS[c] = ult.date().isoformat()
     for g, pts in GRUPOS_LLUVIA.items():
         df["r_" + g] = pd.concat([_lluvia(p) for p in pts], axis=1).mean(axis=1).reindex(df.index)
     df = _relleno_ina(df)

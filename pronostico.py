@@ -7,7 +7,7 @@ Salidas: salida/pronostico.json, salida/pronostico.png, salida/index.html,
 """
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -185,21 +185,58 @@ def pronostico_dia(df, eq, x, x_sin, hoy, cols, trayP, trayC, k):
     return c[0], cl[0], cg[0], s[0], CB.con_trayectoria(df, eq, x, hoy, cols, trayP, trayC, k)
 
 
-def lecturas_prefectura(hoy, archivo=SALIDA / "lecturas_prefectura.csv"):
+def _creibles(a, sid, serie):
+    """Filas del archivo de lecturas `a` que pasan el control de M.lectura_dudosa, comparadas en la
+    escala de la serie diaria (la diferencia con el INA cambia según la hora)."""
+    ok = []
+    for f in a.itertuples():
+        dia = pd.Timestamp(f.medido_en[:10])
+        antes = serie[serie.index < dia]  # sin el día que se controla: su propia lectura no opina
+        dif, _ = M.diferencia_escala(sid, antes, {"medidoEn": f.medido_en, "valor": f.valor})
+        ok.append(not M.lectura_dudosa(sid, antes, dia, f.valor + dif, f.medido_en, f.valor))
+    return a[ok]
+
+
+def lecturas_prefectura(hoy, df, archivo=SALIDA / "lecturas_prefectura.csv"):
     """Última lectura de Prefectura de hoy en cada puerto, tal como se midió y con su hora. Es lo que
     se muestra como altura actual; el modelo parte de "actual", el valor diario del INA (o, si
-    todavía no está, la lectura pasada a esa escala). Sin lectura de hoy, el puerto no aparece."""
+    todavía no está, la lectura pasada a esa escala). Sin lectura de hoy, o si se aparta demasiado de
+    las anteriores (M.lectura_dudosa), el puerto no aparece."""
     if not archivo.exists():
         return {}
     a = pd.read_csv(archivo)
     a = a[a.medido_en.str[:10] == hoy.date().isoformat()].sort_values("medido_en")
     out = {}
     for letra, sid in (("F", 57), ("P", 55), ("C", 19)):
-        g = a[a.serie == sid]
+        g = _creibles(a[a.serie == sid], sid, df[letra])
         if len(g):
             u = g.iloc[-1]
             out[letra] = {"medido_en": u.medido_en, "valor": float(u.valor),
                           "var_24h": None if pd.isna(u.var_24h) else float(u.var_24h)}
+    return out
+
+
+def ultima_lectura(hoy, df, dias=3, archivo=SALIDA / "lecturas_prefectura.csv"):
+    """Última lectura creíble de Prefectura en Formosa hasta hoy, de hasta `dias` días. De ella, y nunca
+    del valor diario del INA, salen los carteles de récord y de defensa (ver familia.estado_hoy)."""
+    if not archivo.exists():
+        return None
+    a = pd.read_csv(archivo)
+    d = pd.to_datetime(a.medido_en.str[:10])
+    a = a[(a.serie == 57) & (d <= hoy) & (d >= hoy - pd.Timedelta(days=dias))].sort_values("medido_en")
+    a = _creibles(a, 57, df.F)
+    return None if not len(a) else {"medido_en": a.medido_en.iloc[-1], "valor": float(a.valor.iloc[-1])}
+
+
+def avisos(hoy, corrida):
+    """Problemas con las lecturas de esta corrida, en palabras."""
+    out = [f"La lectura de {x['puerto']} de {x['medido_en'][:16].replace('T', ' ')} ({x['fuente']}, {x['valor']:.2f} m) se aparta "
+           f"demasiado de las anteriores (cabía esperar unos {x['esperable']:.2f} m): no se usó. Verificarla en Prefectura."
+           for x in M.LECTURAS_DUDOSAS]
+    if hoy.date() < corrida:
+        out.append(f"No hay lectura de Formosa de hoy: el pronóstico parte de la del {hoy.date().isoformat()}.")
+    out += [f"No hay lectura de {M.datos_nombre({'P': 55, 'C': 19}[c])} del {hoy.date().isoformat()}: se repitió la del {f}."
+            for c, f in M.ARRASTRADAS.items()]
     return out
 
 
@@ -280,7 +317,8 @@ def main():
     trayF = CB.trayectoria_ina("F", hoy, f0)
     hist = SALIDA / "historial.csv"
     previo = pd.read_csv(hist) if hist.exists() else pd.DataFrame()
-    errores = CB.verificar(previo, df.F)
+    errores = CB.verificar(previo, df.F)  # lo que se publicó, tal como salió
+    errores_vigente = CB.verificar(CB.historial_vigente(previo), df.F)  # para los pesos
 
     dias = M.en_paralelo(pronostico_dia, [(df, eq, x, x_sin, hoy, cols, trayP, trayC, k)
                                           for k in M.HORIZONTES])
@@ -293,7 +331,7 @@ def main():
             fuentes["D"] = d
         if fecha in trayF.index:
             fuentes["I"] = float(trayF[fecha])
-        w = CB.pesos(errores, k, list(fuentes))
+        w = CB.pesos(errores_vigente, k, list(fuentes))
         comb = sum(w[p] * v for p, v in fuentes.items())
         fuentes_k[k] = fuentes
         filas.append({
@@ -332,12 +370,18 @@ def main():
         return r.fecha.iloc[0] if len(r) else None
 
     obs = df.loc[hoy - pd.Timedelta(days=75):hoy, ["F", "P", "C"]].round(2)
+    ahora = datetime.now()  # el servidor está en UTC; el día que cuenta es el de Argentina (UTC-3)
+    lecturas, ultima = lecturas_prefectura(hoy, df), ultima_lectura(hoy, df)
+    avisos_lecturas = avisos(hoy, (ahora - timedelta(hours=3)).date())
     salida = {
-        "generado": datetime.now().isoformat(timespec="minutes"),
+        "generado": ahora.isoformat(timespec="minutes"),
         "modelo": M.VERSION,
         "ultimo_dato": hoy.date().isoformat(),
         "actual": {k: float(df.loc[hoy, k]) for k in ("F", "P", "C")},
-        "lecturas": lecturas_prefectura(hoy),
+        "lecturas": lecturas,
+        "ultima_lectura": ultima,
+        "lecturas_dudosas": M.LECTURAS_DUDOSAS,
+        "avisos": avisos_lecturas,
         "asuncion": asuncion,
         "concepcion": concepcion,
         "pilar": pilar,
@@ -419,6 +463,8 @@ def main():
     print(pron[["fecha", "pesos"]].to_string(index=False))
     print(ina_df.to_string())
     print(resumen.to_string())
+    for t in avisos_lecturas:
+        print("AVISO:", t)
 
 
 if __name__ == "__main__":

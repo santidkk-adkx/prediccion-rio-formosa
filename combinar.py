@@ -87,6 +87,23 @@ def con_trayectoria(df, eq, x_hoy, hoy, cols, trayP, trayC, k):
     return float(df.F[hoy] + c[0])
 
 
+# Los pesos se calculan solo con errores del modelo vigente. Las corridas del 17 al 21/12/2026 salieron
+# con versiones que ya no existen (sin Concepción o sin Pilar, y con otra lluvia futura) y le cargaban al
+# modelo propio errores que ya no comete. historial_rehecho.csv tiene esas mismas fechas rehechas con el
+# código vigente y lo que se sabía cada día: alturas, lluvia pronosticada e INA archivados (el 17 y el
+# 18/12 todavía no se archivaba la lluvia pronosticada y se usó la que cayó). Si cambia el modelo, hay que
+# rehacerlo.
+REHECHO = Path(__file__).parent / "salida" / "historial_rehecho.csv"
+
+
+def historial_vigente(hist):
+    """hist con las corridas de versiones anteriores reemplazadas por las rehechas con la vigente."""
+    if not REHECHO.exists():
+        return hist
+    r = pd.read_csv(REHECHO)
+    return pd.concat([r, hist[~hist.ultimo_dato.isin(r.ultimo_dato)]] if len(hist) else [r], ignore_index=True)
+
+
 def verificar(hist, F_obs):
     """Errores (pronóstico − observado) por fuente y horizonte, con lo que ya ocurrió."""
     filas = []

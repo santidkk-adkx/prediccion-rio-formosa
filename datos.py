@@ -115,23 +115,26 @@ def alturas_respaldo():
             out[str(sid)] = {"medidoEn": u["medidoEn"], "valor": u["valor"],
                              "variacion": e.get("variacionM") or {}}
     (DATA / "respaldo_pna.json").write_text(json.dumps(out))
-    # archivo de lecturas (una fila por lectura nueva), para estimar la diferencia de escala
+    # archivo de lecturas, una fila por lectura: sirve para estimar la diferencia de escala y para mostrar
+    # la altura de hoy. Si Prefectura corrige una lectura ya archivada, se guarda la corregida.
     import csv
     ARCHIVO_LECTURAS.parent.mkdir(parents=True, exist_ok=True)
-    vistas = set()
+    filas = [["serie", "estacion", "medido_en", "valor", "var_24h", "var_48h", "var_72h"]]
     if ARCHIVO_LECTURAS.exists():
-        with open(ARCHIVO_LECTURAS) as f:
-            vistas = {(r["serie"], r["medido_en"]) for r in csv.DictReader(f)}
-    nuevo = not ARCHIVO_LECTURAS.exists()
-    with open(ARCHIVO_LECTURAS, "a", newline="") as f:
-        w = csv.writer(f)
-        if nuevo:
-            w.writerow(["serie", "estacion", "medido_en", "valor", "var_24h", "var_48h", "var_72h"])
-        for k, v in out.items():
-            if (k, v["medidoEn"]) not in vistas:
-                va = v["variacion"]
-                w.writerow([k, ESTACIONES[int(k)], v["medidoEn"], v["valor"],
-                            va.get("h24"), va.get("h48"), va.get("h72")])
+        with open(ARCHIVO_LECTURAS, newline="") as f:
+            filas = list(csv.reader(f))
+    donde = {(x[0], x[2]): i for i, x in enumerate(filas)}
+    for k, v in out.items():
+        va = v["variacion"]
+        x = [k, ESTACIONES[int(k)], v["medidoEn"], v["valor"], va.get("h24"), va.get("h48"), va.get("h72")]
+        i = donde.get((k, v["medidoEn"]))
+        if i is None:
+            filas.append(x)
+        elif float(filas[i][3]) != float(v["valor"]):
+            print(f"Prefectura corrigió la lectura de {x[1]} de {x[2][:16]}: {filas[i][3]} -> {x[3]}")
+            filas[i] = x
+    with open(ARCHIVO_LECTURAS, "w", newline="") as f:
+        csv.writer(f).writerows(filas)
     print("respaldo Prefectura (rioalert):", {ESTACIONES[int(k)]: (v["medidoEn"][:16], v["valor"]) for k, v in out.items()})
 
 
