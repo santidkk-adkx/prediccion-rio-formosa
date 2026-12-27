@@ -317,7 +317,8 @@ def main():
     trayF = CB.trayectoria_ina("F", hoy, f0)
     hist = SALIDA / "historial.csv"
     previo = pd.read_csv(hist) if hist.exists() else pd.DataFrame()
-    errores = CB.verificar(previo, df.F)
+    errores = CB.verificar(previo, df.F)  # lo que se publicó, tal como salió
+    errores_vigente = CB.verificar(CB.historial_vigente(previo), df.F)  # para los pesos
 
     dias = M.en_paralelo(pronostico_dia, [(df, eq, x, x_sin, hoy, cols, trayP, trayC, k)
                                           for k in M.HORIZONTES])
@@ -330,7 +331,7 @@ def main():
             fuentes["D"] = d
         if fecha in trayF.index:
             fuentes["I"] = float(trayF[fecha])
-        w = CB.pesos(errores, k, list(fuentes))
+        w = CB.pesos(errores_vigente, k, list(fuentes))
         comb = sum(w[p] * v for p, v in fuentes.items())
         fuentes_k[k] = fuentes
         filas.append({

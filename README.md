@@ -144,6 +144,9 @@ En crecidas rápidas (Pilcomayo > 6 m subiendo > 30 cm en 3 días, 18 casos) sub
   con ±5 cm/día de error en esa trayectoria ya no mejora.
 - `combinar.py`: combina propio (F+k), propio con trayectoria INA (D+k) e INA directo (I+k) con
   pesos ∝ 1/ECM verificado por horizonte, con un prior de 10 casos que arranca en partes iguales.
+  Cuentan solo los errores del modelo vigente: las corridas del 17 al 21/12/2026, de versiones anteriores, se
+  reemplazan por las mismas fechas rehechas con el código actual (`salida/historial_rehecho.csv`). El historial y la
+  tabla de aciertos de la página siguen con lo que se publicó.
   Más allá del horizonte del INA se mantiene la diferencia combinado − propio del último día.
   `salida/historial.csv` guarda las cuatro series (X+k = combinado).
 
