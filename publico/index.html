@@ -293,8 +293,10 @@ function dibujar(){
   // hoy
   s += `<line x1="${x(iHoy)}" x2="${x(iHoy)}" y1="${T}" y2="${H-B}" stroke="#8a8a8a" stroke-dasharray="2 3"/>`;
   s += `<text x="${x(iHoy)}" y="${H-8}" text-anchor="middle" font-size="12" font-weight="700" fill="#0b0b0b">hoy</text>`;
-  // fechas: primera, mitad del pronóstico y última
-  for (const i of [0, iHoy + Math.round((n-1-iHoy)/2), n-1]){
+  // fechas: primera, última y la mitad del pronóstico solo si entra sin pisar "hoy" ni la última
+  const iMed = iHoy + Math.round((n-1-iHoy)/2), ancho = i => 7 * fd(pts[i].f).t.length;
+  const entra = x(iMed) - ancho(iMed)/2 > x(iHoy) + 18 && x(iMed) + ancho(iMed)/2 < x(n-1) - ancho(n-1) - 6;
+  for (const i of entra ? [0, iMed, n-1] : [0, n-1]){
     const a = i===0 ? "start" : i===n-1 ? "end" : "middle";
     s += `<text x="${x(i)}" y="${H-8}" text-anchor="${a}" font-size="12" fill="#5c5c5c">${fd(pts[i].f).t}</text>`;
   }
