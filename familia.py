@@ -22,8 +22,9 @@ BASE = Path(__file__).parent
 URL_PUBLICA = os.environ.get("URL_PUBLICA", "https://santidkk-adkx.github.io/rio-formosa/")
 TAUS = [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95]
 VENTANAS = (3, 7, 14)
+DESTACADO = 7  # días que se destacan; del resto casi no hay antecedentes en esta crecida y va aparte, plegado
 # Mensaje del botón de WhatsApp: sin alturas, para que no queden viejas al reenviarlo
-TEXTO_COMPARTIR = ("Altura del río Paraguay en Formosa, pronóstico a 14 días y mapa por barrios. "
+TEXTO_COMPARTIR = ("Altura del río Paraguay en Formosa, pronóstico a una semana y mapa por barrios. "
                    "Es una estimación personal, no oficial. Emergencias: 103 y 106.\n")
 TIPOS = {"historico": "histórico", "oficial": "oficial", "referencia": "referencia",
          "estimado": "estimado", "sin_dato": "sin dato"}
@@ -205,6 +206,31 @@ def lectura(s, puerto="F"):
     return s["actual"][puerto], None, None
 
 
+def _cruce(dias, h):
+    """Entre qué días podría pasar la altura h: desde que la alcanza la parte alta del rango hasta que la
+    alcanza la baja. Va así, y no con el día del valor central, porque un solo día suena a certeza."""
+    alto = next((p["fecha"] for p in dias if p["p90"] >= h), None)
+    bajo = next((p["fecha"] for p in dias if p["p10"] >= h), None)
+    if not alto:
+        return "más adelante"
+    if alto == bajo:
+        return f"cerca {_larga(alto).replace('el ', 'del ', 1)}"
+    return f"entre {_larga(alto)} y {_larga(bajo)}" if bajo else f"desde {_larga(alto)}, aunque puede no llegar"
+
+
+def pronostico_ina(s, base):
+    """El pronóstico que publica el INA para Formosa, tal cual, en el día destacado o el último que cubra.
+    "corregido" es ese mismo pronóstico corrido para que hoy coincida con el valor medido."""
+    filas = {x["fecha"]: x for x in s.get("ina") or [] if x.get("main") is not None}
+    x = next((filas[p["fecha"]] for p in reversed(s["pronostico"][:DESTACADO]) if p["fecha"] in filas), None)
+    if not x or not s.get("ina_emitido"):
+        return None
+    hoy = (filas.get(s["ultimo_dato"]) or {}).get("main")
+    return {"fecha": x["fecha"], "valor": x["main"], "bajo": x.get("inferior"), "alto": x.get("superior"),
+            "hoy": hoy, "corregido": None if hoy is None else x["main"] - hoy + base,
+            "emitido": (datetime.fromisoformat(s["ina_emitido"][:19]) - timedelta(hours=3)).isoformat()}
+
+
 def resumen(s):
     """Todo lo que muestra la página, ya en palabras."""
     niv = s["niveles"]
@@ -224,43 +250,32 @@ def resumen(s):
     else:
         tend = f"Se mantuvo estable en {lapso}."
 
-    partes = []
-    cruce = s["cruces"].get("evacuacion_central")
-    if f0 < niv["evacuacion"] and cruce:
-        partes.append(f"supere la cota de evacuación ({_m(niv['evacuacion'])} m) {_larga(cruce)}")
     refs = referencias(s, f0)
-    # próximo riesgo que alcanza el pronóstico central (el primero que todavía no se superó)
-    prox = min((x for x in refs if x["fecha_central"]), key=lambda x: x["altura"], default=None)
-    if f0 >= niv["evacuacion"] and prox:
-        nombre = {"c83": "la crecida de 1983", "defensa": "la altura de la defensa"}.get(prox["id"], prox["nombre"])
-        partes.append(f"supere {nombre} ({_m(prox['altura'])} m) {_larga(prox['fecha_central'])}")
-    if pk["central"] > base + 0.05:
-        rango = (f"de entre {_m(pk['bajo'])} y {_m(pk['alto'])} m "
-                 f"(lo más probable, unos {_m(pk['central'])} m)")
-        if pk["abierto"]:
-            partes.append(f"siga alto o subiendo por lo menos hasta {_larga(pk['hasta'])}, con un máximo {rango}")
-        elif pk["desde"] == pk["hasta"]:
-            partes.append(f"llegue a un máximo {rango} alrededor {_larga(pk['fecha']).replace('el ', 'del ', 1)}")
-        else:
-            partes.append(f"llegue a un máximo {rango} entre {_larga(pk['desde'])} y {_larga(pk['hasta'])}")
-    if partes:
-        frase = tend + " Se espera que " + " y que ".join(partes) + "."
+    sem = pron[:DESTACADO]
+    w = sem[-1]
+    rango = f"unos {_m(w['central'])} m {_larga(w['fecha'])} (entre {_m(w['p10'])} y {_m(w['p90'])})"
+    d = w["central"] - base
+    if d > 0.05:
+        frase = f"{tend} En una semana podría llegar a {rango}."
+    elif d < -0.05:
+        frase = f"{tend} En una semana podría bajar a {rango}."
     else:
-        frase = tend + " No se esperan subas importantes en las próximas dos semanas."
+        frase = f"{tend} En una semana podría estar parecido: {rango}."
+    if f0 < niv["evacuacion"] and any(p["central"] >= niv["evacuacion"] for p in sem):
+        frase += f" Podría pasar el nivel de evacuación ({_m(niv['evacuacion'])} m) {_cruce(sem, niv['evacuacion'])}."
 
     gen = datetime.fromisoformat(s["generado"]) - timedelta(hours=3)  # la corrida guarda hora UTC
     return {
         "hoy": hoy["fecha"], "f0": f0, "hora": hora, "base": base, "cambio_cm": cambio,
         "lapso": "desde ayer" if var is None else "en 24 horas", "estado": estado(f0, niv),
-        "frase": frase, "manana": pron[0], "semana": pron[6], "pico": pk, "refs": refs,
+        "frase": frase, "manana": pron[0], "semana": w, "dias": sem, "ina": pronostico_ina(s, base), "pico": pk, "refs": refs,
         "actualizado": f"{DIAS[gen.weekday()]} {gen.day}/{gen.month} a las {gen:%H:%M}",
         "niveles": niv,
     }
 
 
 def comparacion(s, r, hist):
-    """Compara la altura de hoy con lo que pronosticó la corrida anterior para hoy,
-    y el máximo esperado de hoy con el de esa corrida."""
+    """Compara la altura de hoy con lo que pronosticó la corrida anterior para hoy."""
     import pandas as pd
     hist = Path(hist)
     if not hist.exists():
@@ -277,9 +292,6 @@ def comparacion(s, r, hist):
     esperado = float(p[col])
     # el pronóstico está en la escala del INA: se compara con el dato de hoy en esa misma escala
     dif = round((r["base"] - esperado) * 100)
-    picos = [float(p[c]) for c in p.index if c.startswith("X+") and pd.notna(p[c])] or \
-            [float(p[c]) for c in p.index if c.startswith("F+") and pd.notna(p[c])]
-    pico_ant = max(picos) if picos else None
     cuando = "ayer" if k == 1 else f"hace {k} días"
     sube = r["cambio_cm"] > 0
     if abs(dif) <= 5:
@@ -291,14 +303,6 @@ def comparacion(s, r, hist):
     txt = (f"El pronóstico de {cuando} esperaba {_m(esperado)} m para hoy y el valor del día, en la misma escala, es {_m(r['base'])} m"
            + ("." if dif == 0 else f" ({abs(dif)} cm {'más' if dif > 0 else 'menos'}).")
            )
-    if pico_ant is not None:
-        dp = round((r["pico"]["central"] - pico_ant) * 100)  # máximo del central, como en el historial
-        if dp >= 5:
-            txt += f" Con los datos nuevos, el máximo esperado sube de {_m(pico_ant)} a {_m(r['pico']['central'])} m."
-        elif dp <= -5:
-            txt += f" Con los datos nuevos, el máximo esperado baja de {_m(pico_ant)} a {_m(r['pico']['central'])} m."
-        else:
-            txt += f" El máximo esperado se mantiene en unos {_m(r['pico']['central'])} m."
     corto = titulo if clave == "igual" else f"{titulo} ({'+' if dif > 0 else '−'}{abs(dif)} cm)"
     return {"clave": clave, "titulo": titulo, "texto": txt, "corto": corto, "dif_cm": dif,
             "icono": {"igual": "=", "mas": "▲", "menos": "▼"}[clave]}
@@ -317,14 +321,6 @@ def nota_escala(r):
 
 
 # ---------------------------------------------------------------- página
-def _etiqueta_pico(pk):
-    if pk["abierto"]:
-        return f"Pico: {_dm(pk['desde'])} o después"
-    if pk["desde"] == pk["hasta"]:
-        return f"Pico esperado ({_dm(pk['fecha'])})"
-    return f"Pico esperado ({_dm(pk['desde'])} al {_dm(pk['hasta'])})"
-
-
 def cuando(r):
     """Día y hora de la lectura mostrada."""
     return _corta(r["hoy"]) + (f", {r['hora']} h" if r["hora"] else "")
@@ -338,25 +334,103 @@ def _esc(t):
 DESTACADAS = [("c83", "Crecida de 1983"), ("defensa", "Altura de la defensa")]
 
 
+def en_palabras(pr):
+    """Probabilidad en palabras: el número está en Referencias, y arriba de todo suena más exacto de lo que es."""
+    return ("muy probable" if pr >= 0.85 else "probable" if pr >= 0.65 else "puede pasar o no" if pr >= 0.35
+            else "poco probable" if pr >= 0.05 else "muy poco probable")
+
+
 def linea_destacada(r, rid, nombre):
     c = next((x for x in r["refs"] if x["id"] == rid and x["altura"] is not None), None)
     if not c:
         return ""
-    alt = f'<b>{nombre} ({_m(c["altura"])} m)</b>'
+    h = c["altura"]
+    alt = f"<b>{nombre} ({_m(h)} m)</b>"
     if c["ya_superada"]:
         return f"<li>{alt}: ya superada.</li>"
-    if not c["prob"]:
+    if not c["prob"] or c["prob"]["7"] is None:
         return ""
-    fecha = (f'el pronóstico más probable la supera el {_corta(c["fecha_central"])}' if c["fecha_central"]
-             else "el pronóstico más probable no llega en 2 semanas")
-    return (f'<li>{alt}: {fecha}. Probabilidad de superarla en 7 días <b>{pct(c["prob"]["7"])}</b> '
-            f'y en 2 semanas <b>{pct(c["prob"]["14"])}</b>.</li>')
+    txt = f'que la pase es <b>{en_palabras(c["prob"]["7"])}</b>'
+    if c["prob"]["7"] >= 0.35:
+        txt += f". Sería {_cruce(r['dias'], h)}"
+    if c["prob"]["7"] < 0.35 and (c["prob"]["14"] or 0) >= 0.05:
+        txt += ". Más adelante no se puede descartar"
+    return f"<li>{alt}: {txt}.</li>"
 
 
 def proximos_riesgos(r):
     """Recuadro con las alturas que vienen: crecida de 1983 y coronamiento de la defensa."""
     filas = "".join(linea_destacada(r, rid, nombre) for rid, nombre in DESTACADAS)
-    return f'<div class="p83"><b>Próximos riesgos</b><ul>{filas}</ul></div>' if filas else ""
+    return f'<div class="p83"><b>En los próximos {DESTACADO} días</b><ul>{filas}</ul></div>' if filas else ""
+
+
+def tile_ina(r):
+    x = r["ina"]
+    if not x:
+        return ""
+    rng = f"{_m(x['bajo'])} a {_m(x['alto'])}" if x["bajo"] is not None and x["alto"] is not None else "&nbsp;"
+    return (f'<div class="tile"><small>Según el INA ({_corta(x["fecha"])})</small><b>{_m(x["valor"])} m</b>'
+            f"<em>{rng}</em></div>")
+
+
+def nota_ina(r):
+    """Por qué el número del INA no coincide con el de la página."""
+    x = r["ina"]
+    if not x:
+        return ('<p class="nota ina">Hoy no se pudo leer el pronóstico del INA. Está en '
+                '<a href="https://alerta.ina.gob.ar/" rel="noopener">alerta.ina.gob.ar</a>.</p>')
+    t = (f'El INA es el organismo nacional que pronostica el río. Este es su pronóstico del {_dm(x["emitido"])}, '
+         "sin cambios.")
+    if x["hoy"] is not None and abs(x["hoy"] - r["base"]) >= 0.10:
+        t += (f' No coincide con el de esta página sobre todo porque para hoy daba {_m(x["hoy"])} m y el valor del día '
+              f'es {_m(r["base"])}. Corregida esa diferencia, daría unos {_m(x["corregido"])} m.')
+    return f'<p class="nota ina">{t} <a href="https://alerta.ina.gob.ar/" rel="noopener">Ver en el INA</a></p>'
+
+
+def despues(r, s, filas):
+    """Los días que siguen al plazo destacado, plegados y con la advertencia adelante."""
+    pk = r["pico"]
+    prob = "".join(f'<li>{_esc(x["nombre"])} ({_m(x["altura"])} m): {pct(x["prob"]["14"])}</li>'
+                   for x in r["refs"] if x["prob"])
+    ultimo = s["pronostico"][-1]["k"]
+    return (f'<details class="carta"><summary>Días {DESTACADO + 1} a {ultimo}: mucho más inciertos</summary>'
+            "<p>Hay muy pocos antecedentes de una crecida como esta, así que estos números pueden cambiar mucho de un día "
+            "para el otro, para arriba o para abajo. Sirven para seguir la tendencia, no como una altura anunciada.</p>"
+            f'<p>Con los datos de hoy, el máximo de los {ultimo} días daría unos {_m(pk["central"])} m, '
+            f'y puede quedar entre {_m(pk["bajo"])} y {_m(pk["alto"])}.</p>'
+            + (f"<p>Probabilidad aproximada de pasar cada altura en {ultimo} días:</p><ul>{prob}</ul>" if prob else "")
+            + f'<ul class="dias">\n{filas}\n</ul></details>')
+
+
+def aciertos():
+    """Tabla de lo pronosticado contra lo que pasó, con todas las corridas archivadas, también las malas."""
+    try:
+        import pandas as pd
+        import rangos
+        df = pd.read_csv(rangos.ARCHIVO, dtype={"codigo": str})
+        F = rangos.observado(df)
+        df = df[df.corrida == df.groupby("ultimo_dato").corrida.transform("max")]
+        d = df.assign(real=df.fecha.map(F)).dropna(subset=["real"])
+        d = d.assign(dentro=d.real.between(d.q10, d.q90), dif=((d.central - d.real) * 100).round())
+        filas = []
+        for k in (1, 3, 5, 7, 10, 14):
+            g = d[d.k == k]
+            if g.empty:
+                continue
+            peor = g.dif.loc[g.dif.abs().idxmax()]
+            sentido = " de más" if peor > 0 else " de menos" if peor < 0 else ""
+            filas.append(f'<tr><td>{k} {"día" if k == 1 else "días"}</td><td>{int(g.dentro.sum())} de {len(g)}</td>'
+                         f"<td>{g.dif.abs().mean():.0f} cm</td><td>{abs(peor):.0f} cm{sentido}</td></tr>")
+        if not filas:
+            return ""
+        return ('<section class="carta" aria-label="Aciertos y errores"><h2>Cuánto acertó hasta ahora</h2>'
+                f'<p class="nota">Compara lo pronosticado con el valor diario del INA. Entra la última corrida de cada día desde el '
+                f'{_dm(df.ultimo_dato.min())}, también las que salieron mal. Todavía son pocos casos.</p>'
+                "<table><thead><tr><th>Plazo</th><th>Dentro del rango</th><th>Error promedio</th><th>Peor error</th></tr></thead>"
+                f'<tbody>{"".join(filas)}</tbody></table></section>')
+    except Exception as e:  # no puede frenar la publicación de la página
+        print("no se pudo armar la tabla de aciertos:", e)
+        return ""
 
 
 def _num(v):
@@ -410,7 +484,7 @@ def items_referencias(r):
         alt = ("sin altura" if h is None else
                (f"≈ {_m(h)} m" if x["tipo"] == "estimado" else f"{_m(h)} m")
                + (f' <small>± {_m(unc).rstrip("0").rstrip(",")}</small>' if unc else ""))
-        boton = (f'<div class="rb"><span class="ln" aria-hidden="true"'
+        boton = ('<div class="rb"><span class="ln" aria-hidden="true"'
                  + (f' style="background:{x["color"]}"' if h is not None else "") + '></span>'
                  f'<span class="rn">{_esc(x["nombre"])}<span class="rt">{TIPOS[x["tipo"]]}</span></span>'
                  f'<span class="ra">{alt}</span></div>')
@@ -420,12 +494,12 @@ def items_referencias(r):
             linea = f'<p class="rp"><b>Ya superada</b>: hoy el río está en {_m(r["f0"])} m.</p>'
         elif x["prob"]:
             linea = ('<p class="rp">Probabilidad de superarla: '
-                     + " · ".join(f'en {n} días <b>{pct(x["prob"][str(n)])}</b>' for n in VENTANAS) + "</p>")
-        elif x["fecha_central"]:
+                     + " · ".join(f'en {n} días <b>{pct(x["prob"][str(n)])}</b>' for n in VENTANAS if n <= DESTACADO) + "</p>")
+        elif x["fecha_central"] and x["fecha_central"] <= r["semana"]["fecha"]:
             linea = (f'<p class="rp">Con el pronóstico más probable, el río llegaría a esa altura '
                      f'el {_corta(x["fecha_central"])}.</p>')
         else:
-            linea = '<p class="rp">El pronóstico más probable no llega a esa altura en 2 semanas.</p>'
+            linea = '<p class="rp">El pronóstico más probable no llega a esa altura en una semana.</p>'
         fuentes = " · ".join(f'<a href="{_esc(f["url"])}" target="_blank" rel="noopener">{_esc(f["texto"])}</a>'
                              for f in x.get("fuentes") or [])
         out.append(f'<li>{boton}{linea}<p class="rx">{_esc(x["texto"])}</p>'
@@ -466,7 +540,7 @@ def items_niveles(r):
 def html(s, path, r):
     obs = [{"f": o["fecha"], "v": o["F"]} for o in s["observado"][-15:] if o.get("F") is not None]
     obs[-1]["v"] = r["f0"]  # hoy, la lectura; los días anteriores, el valor diario del INA
-    pron = [{"f": p["fecha"], "v": p["central"], "a": p["p10"], "b": p["p90"]} for p in s["pronostico"]]
+    pron = [{"f": p["fecha"], "v": p["central"], "a": p["p10"], "b": p["p90"]} for p in r["dias"]]
     refs = [{"id": x["id"], "n": x["corto"], "v": x["altura"], "c": x["color"], "on": x["visible"],
              "e": x["tipo"] == "estimado"} for x in r["refs"] if x["altura"] is not None]
     datos = {"obs": obs, "pron": pron, "niv": s["niveles"], "refs": refs,
@@ -475,7 +549,7 @@ def html(s, path, r):
     col, tinta, icono, etiqueta, _ = ESTADOS[r["estado"]]
     if r["estado"] == "evacuacion" and r["f0"] == r["niveles"]["evacuacion"]:
         etiqueta = "Nivel de evacuación"  # justo en la marca: todavía no la supera
-    m, w, pk = r["manana"], r["semana"], r["pico"]
+    m, w = r["manana"], r["semana"]
     signo = "+" if r["cambio_cm"] > 0 else ""
 
     filas = []
@@ -497,7 +571,7 @@ def html(s, path, r):
     # (están en la página, con su rango y su explicación).
     desc = (f"Hoy {_m(r['f0'])} m ({cuando(r)}) · mañana {_m(m['central'])} m. "
             + ("Aviso por Cateura. " if r.get("cateura") else "")
-            + "Pronóstico a 14 días y mapa por barrios. Estimación personal, no oficial.")
+            + "Pronóstico a una semana y mapa por barrios. Estimación personal, no oficial.")
     version = s["generado"].replace(":", "").replace("-", "")
 
     pagina = PLANTILLA
@@ -518,9 +592,10 @@ def html(s, path, r):
         "__MANANA__": _m(m["central"]), "__MANANA_RNG__": f"{_m(m['p10'])} a {_m(m['p90'])}",
         "__SEMANA__": _m(w["central"]), "__SEMANA_LBL__": _corta(w["fecha"]),
         "__SEMANA_RNG__": f"{_m(w['p10'])} a {_m(w['p90'])}",
-        "__PICO__": _m(pk["central"]), "__PICO_LBL__": _etiqueta_pico(pk),
-        "__PICO_RNG__": f"{_m(pk['bajo'])} a {_m(pk['alto'])}",
-        "__FILAS__": "\n".join(filas),
+        "__TILE_INA__": tile_ina(r), "__NOTA_INA__": nota_ina(r),
+        "__FILAS__": "\n".join(filas[:DESTACADO]),
+        "__DESPUES__": despues(r, s, "\n".join(filas[DESTACADO:])),
+        "__ACIERTOS__": aciertos(),
         "__REFS__": items_referencias(r),
         "__ANCHOS__": anchos(s["pronostico"]),
         "__NIVELES__": items_niveles(r),
@@ -558,10 +633,10 @@ def tarjeta(s, path, r):
         ax.text(62, 426, f"{r['comp']['icono']} {r['comp']['corto']}", fontsize=20, weight="bold",
                 color="#1a5fb0", va="center")
 
-    m, pk = r["manana"], r["pico"]
+    m, w = r["manana"], r["semana"]
     for i, (t, v, sub) in enumerate([
         ("Mañana", f"{_m(m['central'])} m", _corta(m["fecha"])),
-        (_etiqueta_pico(pk), f"≈ {_m(pk['central'])} m", f"entre {_m(pk['bajo'])} y {_m(pk['alto'])} m"),
+        (f"En una semana ({_corta(w['fecha'])})", f"≈ {_m(w['central'])} m", f"entre {_m(w['p10'])} y {_m(w['p90'])} m"),
     ]):
         y = 475
         x = 60 + i * 330
@@ -574,7 +649,7 @@ def tarjeta(s, path, r):
     obs = [o for o in s["observado"][-15:] if o.get("F") is not None]
     xo = list(range(-len(obs) + 1, 1))
     yo = [o["F"] for o in obs[:-1]] + [r["f0"]]
-    pr = s["pronostico"]
+    pr = r["dias"]
     xp = [0] + [p["k"] for p in pr]
     yp = [r["f0"]] + [p["central"] for p in pr]
     g.fill_between(xp, [r["f0"]] + [p["p10"] for p in pr], [r["f0"]] + [p["p90"] for p in pr],
@@ -605,7 +680,7 @@ def tarjeta(s, path, r):
         sp.set_visible(False)
     g.grid(axis="y", color="#e7e7e7", lw=1)
     g.set_axisbelow(True)
-    fig.text(0.62, 0.79, "Últimos 15 días y próximas 2 semanas", fontsize=15, color="#3d3d3d")
+    fig.text(0.62, 0.79, "Últimos 15 días y próximos 7 días", fontsize=15, color="#3d3d3d")
     fig.savefig(path, dpi=100)
     plt.close(fig)
 
