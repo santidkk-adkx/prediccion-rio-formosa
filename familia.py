@@ -161,6 +161,46 @@ def estado(v, niv):
     return "normal"
 
 
+def estado_hoy(s, f0, hora):
+    """Estado de la etiqueta de arriba. Récord y tope de la defensa se anuncian solo con una lectura de
+    Prefectura: si la altura mostrada es el valor diario del INA (hora None), que suele estar varios
+    centímetros por encima de lo que se lee en el puerto a la mañana, vale la última lectura de los tres
+    días anteriores y, si no hay ninguna, no se anuncian."""
+    e = estado(f0, s["niveles"])
+    if hora is None and e in ("c83", "defensa"):
+        u = s.get("ultima_lectura")
+        return estado(u["valor"], s["niveles"]) if u else "evacuacion"
+    return e
+
+
+def altura_confirmada(s, f0, hora):
+    """La altura con que se da por superada una referencia: la lectura de hoy o, si no hay, la última de
+    Prefectura. Sin ninguna, el valor diario del INA, como hasta el nivel de evacuación."""
+    u = s.get("ultima_lectura")
+    return f0 if hora is not None or not u else min(f0, u["valor"])
+
+
+def nota_lecturas(s, r):
+    """Aviso de que hoy no hay lectura, o de que la que hay no es creíble y no se usó. La descartada se
+    muestra igual, con su hora: si fuera real, el que lee tiene que poder verla y confirmarla."""
+    t = []
+    for x in s.get("lecturas_dudosas") or []:
+        if x["puerto"] == "Formosa" and x["fuente"] == "Prefectura":
+            hora = x["medido_en"][11:16].lstrip("0").replace(":00", "") or "0"
+            t.append(f"La lectura del {_corta(x['medido_en'])}, {hora} h ({_m(x['valor'])} m) se aparta demasiado de las "
+                     "anteriores y no se usó. Puede ser un error de carga: confirmala en "
+                     '<a href="https://contenidosweb.prefecturanaval.gob.ar/alturas/" rel="noopener">Prefectura</a>.')
+    if r["atraso"]:
+        t.append("Hoy todavía no hay una lectura de Formosa que se pueda usar: se muestra la última y el pronóstico "
+                 "parte de ella.")
+    return f'<p class="nota sinlec"><b>Atención.</b> {" ".join(t)}</p>' if t else ""
+
+
+def rotulo_manana(r):
+    """El primer día del pronóstico es mañana, salvo que el último dato sea de un día anterior: ahí va la fecha."""
+    return "Mañana" if not r["atraso"] else _corta(r["manana"]["fecha"]).capitalize()
+
+
 def detalle_estado(e, v, niv):
     """Renglón debajo de la etiqueta: respecto de qué altura y por cuánto."""
     def dif(h):
@@ -250,7 +290,7 @@ def resumen(s):
     else:
         tend = f"Se mantuvo estable en {lapso}."
 
-    refs = referencias(s, f0)
+    refs = referencias(s, altura_confirmada(s, f0, hora))
     sem = pron[:DESTACADO]
     w = sem[-1]
     rango = f"unos {_m(w['central'])} m {_larga(w['fecha'])} (entre {_m(w['p10'])} y {_m(w['p90'])})"
@@ -267,7 +307,8 @@ def resumen(s):
     gen = datetime.fromisoformat(s["generado"]) - timedelta(hours=3)  # la corrida guarda hora UTC
     return {
         "hoy": hoy["fecha"], "f0": f0, "hora": hora, "base": base, "cambio_cm": cambio,
-        "lapso": "desde ayer" if var is None else "en 24 horas", "estado": estado(f0, niv),
+        "lapso": "desde ayer" if var is None else "en 24 horas", "estado": estado_hoy(s, f0, hora),
+        "confirmada": altura_confirmada(s, f0, hora), "atraso": max(0, (gen.date() - _d(hoy["fecha"]).date()).days),
         "frase": frase, "manana": pron[0], "semana": w, "dias": sem, "ina": pronostico_ina(s, base), "pico": pk, "refs": refs,
         "actualizado": f"{DIAS[gen.weekday()]} {gen.day}/{gen.month} a las {gen:%H:%M}",
         "niveles": niv,
@@ -292,7 +333,9 @@ def comparacion(s, r, hist):
     esperado = float(p[col])
     # el pronóstico está en la escala del INA: se compara con el dato de hoy en esa misma escala
     dif = round((r["base"] - esperado) * 100)
-    cuando = "ayer" if k == 1 else f"hace {k} días"
+    cuando, para = "de ayer" if k == 1 else f"de hace {k} días", "hoy"
+    if r["atraso"]:  # el último dato es de un día anterior: con fechas, porque "hoy" sería otro día
+        cuando, para = f"del {_dm(p['ultimo_dato'])}", f"el {_dm(r['hoy'])}"
     sube = r["cambio_cm"] > 0
     if abs(dif) <= 5:
         clave, titulo = "igual", "Como se esperaba"
@@ -300,7 +343,8 @@ def comparacion(s, r, hist):
         clave, titulo = "mas", ("Sube más rápido de lo previsto" if sube else "Baja más lento de lo previsto")
     else:
         clave, titulo = "menos", ("Sube más lento de lo previsto" if sube else "Baja más rápido de lo previsto")
-    txt = (f"El pronóstico de {cuando} esperaba {_m(esperado)} m para hoy y el valor del día, en la misma escala, es {_m(r['base'])} m"
+    txt = (f"El pronóstico {cuando} esperaba {_m(esperado)} m para {para} y el valor del día, en la misma escala, "
+           f"es {_m(r['base'])} m"
            + ("." if dif == 0 else f" ({abs(dif)} cm {'más' if dif > 0 else 'menos'}).")
            )
     corto = titulo if clave == "igual" else f"{titulo} ({'+' if dif > 0 else '−'}{abs(dif)} cm)"
@@ -311,13 +355,15 @@ def comparacion(s, r, hist):
 def nota_escala(r):
     """Aclara la diferencia entre la lectura mostrada y el valor del que parte el pronóstico."""
     if r["hora"] is None:
-        return "Hoy no hay lectura de Prefectura disponible: es el valor diario que publica el INA."
+        return (("De ese día no hay" if r["atraso"] else "Hoy no hay") + " lectura de Prefectura disponible: es el valor "
+                "diario que publica el INA, parecido a lo que se mide en el puerto a la tarde.")
     dif = round((r["base"] - r["f0"]) * 100)
     if dif == 0:
         return "Es la lectura de Prefectura, sin ajustes."
-    return (f"Es la lectura de Prefectura, sin ajustes. El pronóstico usa la escala diaria del INA, que hoy "
-            f"da {_m(r['base'])} m ({abs(dif)} cm {'más' if dif > 0 else 'menos'}): no toda la diferencia "
-            "con los días que siguen es crecida.")
+    return (f"Es la lectura de Prefectura, sin ajustes. El pronóstico usa la escala diaria del INA, que "
+            f"{'ese día' if r['atraso'] else 'hoy'} da {_m(r['base'])} m ({abs(dif)} cm {'más' if dif > 0 else 'menos'}) "
+            "y se parece a lo que se mide en el puerto a la tarde. Mientras el río sube, a la mañana vas a leer algo "
+            "menos que lo pronosticado para ese día.")
 
 
 # ---------------------------------------------------------------- página
@@ -532,7 +578,7 @@ def items_niveles(r):
     for e, h in reversed(_escalones(r["niveles"])):
         if e == "alerta" and r["f0"] >= r["niveles"]["evacuacion"]:
             continue  # ya quedó atrás
-        ya = " <b>Ya se superó.</b>" if r["f0"] > h else ""
+        ya = " <b>Ya se superó.</b>" if (r["confirmada"] if e in ("c83", "defensa") else r["f0"]) > h else ""
         out.append(f'<dt><span class="sw" style="background:{ESTADOS[e][0]}"></span>{_m(h)} m</dt><dd>{SIGNIFICADO[e]}{ya}</dd>')
     return "\n    ".join(out)
 
@@ -569,7 +615,8 @@ def html(s, path, r):
     titulo = f"Pronóstico no oficial · Río Paraguay en Formosa: {_m(r['f0'])} m"
     # Vista previa de WhatsApp: se reenvía sin contexto, así que va sin máximos ni probabilidades
     # (están en la página, con su rango y su explicación).
-    desc = (f"Hoy {_m(r['f0'])} m ({cuando(r)}) · mañana {_m(m['central'])} m. "
+    desc = (f"{'Última lectura' if r['atraso'] else 'Hoy'} {_m(r['f0'])} m ({cuando(r)}) · "
+            f"{rotulo_manana(r).lower()} {_m(m['central'])} m. "
             + ("Aviso por Cateura. " if r.get("cateura") else "")
             + "Pronóstico a una semana y mapa por barrios. Estimación personal, no oficial.")
     version = s["generado"].replace(":", "").replace("-", "")
@@ -583,13 +630,14 @@ def html(s, path, r):
         "__DETALLE__": detalle_estado(r["estado"], r["f0"], r["niveles"]),
         "__DECLARACION__": cartel_declaracion(r["hoy"]),
         "__HOY__": _m(r["f0"]), "__FECHA_HOY__": cuando(r), "__ESCALA__": nota_escala(r),
+        "__HOY_LBL__": "última lectura" if r["atraso"] else "hoy", "__LECTURAS__": nota_lecturas(s, r),
         "__CAMBIO__": f"{signo}{r['cambio_cm']} cm {r['lapso']}",
         "__FRASE__": r["frase"],
         "__P83__": proximos_riesgos(r),
         "__CATEURA__": aviso_cateura(r),
         "__COMP__": (f'<div class="comp {r["comp"]["clave"]}"><b><i aria-hidden="true">{r["comp"]["icono"]}</i>'
                      f'{r["comp"]["titulo"]}</b><p>{r["comp"]["texto"]}</p></div>') if r.get("comp") else "",
-        "__MANANA__": _m(m["central"]), "__MANANA_RNG__": f"{_m(m['p10'])} a {_m(m['p90'])}",
+        "__MANANA_LBL__": rotulo_manana(r), "__MANANA__": _m(m["central"]), "__MANANA_RNG__": f"{_m(m['p10'])} a {_m(m['p90'])}",
         "__SEMANA__": _m(w["central"]), "__SEMANA_LBL__": _corta(w["fecha"]),
         "__SEMANA_RNG__": f"{_m(w['p10'])} a {_m(w['p90'])}",
         "__TILE_INA__": tile_ina(r), "__NOTA_INA__": nota_ina(r),
@@ -635,7 +683,7 @@ def tarjeta(s, path, r):
 
     m, w = r["manana"], r["semana"]
     for i, (t, v, sub) in enumerate([
-        ("Mañana", f"{_m(m['central'])} m", _corta(m["fecha"])),
+        ("Mañana" if not r["atraso"] else "Primer día", f"{_m(m['central'])} m", _corta(m["fecha"])),
         (f"En una semana ({_corta(w['fecha'])})", f"≈ {_m(w['central'])} m", f"entre {_m(w['p10'])} y {_m(w['p90'])} m"),
     ]):
         y = 475

@@ -43,6 +43,21 @@ Ceros de escala: Pilcomayo 52,29 m IGN (tabla INA), Corrientes 42,39 m IGN (base
 Formosa 47,30 m IGN provisional (a confirmar con el INA). El modelo no los necesita:
 trabaja en la escala de cada puerto.
 
+### Control de las lecturas
+
+- Una lectura de los últimos tres días que se aparta más de 25 cm por día transcurrido de lo esperable (la última más el
+  ritmo de los tres días anteriores; 35 cm en Pilcomayo y 75 en Corrientes) no se usa, y la página la muestra aparte
+  con un aviso (`modelo.lectura_dudosa`). Con Formosa arriba de 7 m hay 1433 días medidos y habría descartado uno solo, el
+  15/4/1998. Un error de carga de 20 cm o menos no se detecta: el río se mueve casi eso en un día.
+- Si Formosa no tiene lectura de hoy, el pronóstico parte del último día que la tiene y la página lo dice. Si falta la de
+  Pilcomayo o la de Corrientes, se repite la última, de hasta 3 días.
+- Los carteles de récord y de tope de la defensa salen solo de una lectura de Prefectura, nunca del valor diario del INA
+  (`familia.estado_hoy`).
+- Cada problema queda en `avisos` de `salida/pronostico.json` y se imprime al final de la corrida como `AVISO:`.
+
+El valor diario del INA para Formosa se parece a lo que Prefectura mide a la tarde: del 18 al 26/12/2026 coincidió con la
+lectura de entre las 15 y las 20 h. Mientras el río sube, la de la mañana da unos 10 cm menos que el pronóstico de ese día.
+
 ## Modelo
 
 1. **Equilibrio:** en días estables, `F ≈ −0,13 + 0,97·P + 0,29·C` (2681 días de 1988–2026, ±33 cm).
