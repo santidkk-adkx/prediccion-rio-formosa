@@ -1,51 +1,51 @@
 {
- "generado": "2026-12-27T23:17",
+ "generado": "2026-12-28T11:18",
  "modelo": "2026-12-27 pesos vigentes",
- "ultimo_dato": "2026-12-27",
+ "ultimo_dato": "2026-12-28",
  "actual": {
-  "F": 10.25,
-  "P": 9.495,
-  "C": 8.23
+  "F": 10.425,
+  "P": 9.57,
+  "C": 8.27
  },
  "lecturas": {
   "F": {
-   "medido_en": "2026-12-27T18:00:00-03:00",
-   "valor": 10.25,
-   "var_24h": 0.11
+   "medido_en": "2026-12-28T06:00:00-03:00",
+   "valor": 10.32,
+   "var_24h": 0.13
   },
   "P": {
-   "medido_en": "2026-12-27T18:00:00-03:00",
-   "valor": 9.55,
-   "var_24h": 0.11
+   "medido_en": "2026-12-28T03:00:00-03:00",
+   "valor": 9.56,
+   "var_24h": 0.08
   },
   "C": {
-   "medido_en": "2026-12-27T16:00:00-03:00",
-   "valor": 8.26,
-   "var_24h": 0.06
+   "medido_en": "2026-12-28T06:00:00-03:00",
+   "valor": 8.27,
+   "var_24h": 0.04
   }
  },
  "ultima_lectura": {
-  "medido_en": "2026-12-27T18:00:00-03:00",
-  "valor": 10.25
+  "medido_en": "2026-12-28T06:00:00-03:00",
+  "valor": 10.32
  },
  "lecturas_dudosas": [],
  "avisos": [],
  "asuncion": {
   "usada": true,
-  "fecha_lectura": "2026-12-27",
-  "altura": 9.17,
+  "fecha_lectura": "2026-12-28",
+  "altura": 9.23,
   "retraso_dias": 0
  },
  "concepcion": {
   "usada": true,
-  "fecha_lectura": "2026-12-27",
-  "altura": 9.62,
+  "fecha_lectura": "2026-12-28",
+  "altura": 9.54,
   "retraso_dias": 0
  },
  "pilar": {
   "usada": true,
-  "fecha_lectura": "2026-12-27",
-  "altura": 9.37,
+  "fecha_lectura": "2026-12-28",
+  "altura": 9.49,
   "retraso_dias": 0
  },
  "niveles": {
@@ -58,19 +58,19 @@
   "c": 0.29132907577541545,
   "rmse": 0.33075684137922173,
   "n_dias": 2681,
-  "F_eq_hoy": 11.52
+  "F_eq_hoy": 11.6
  },
  "lluvia_gfs_mm": {
-  "rf3_local": 63.0,
-  "rf7_local": 99.5,
-  "rf3_cercano": 24.8,
-  "rf7_cercano": 59.4
+  "rf3_local": 41.1,
+  "rf7_local": 58.2,
+  "rf3_cercano": 28.8,
+  "rf7_cercano": 52.7
  },
  "lluvia_ult7_mm": {
-  "local": 9.6,
-  "cercano": 13.0,
-  "medio": 19.5,
-  "alto": 8.7
+  "local": 22.7,
+  "cercano": 16.3,
+  "medio": 3.2,
+  "alto": 6.8
  },
  "dias_lluvia_completados_con_0": {
   "local": 0,
@@ -80,533 +80,538 @@
  },
  "lluvia_completada_ina": {
   "local": {
-   "desde": "2026-12-25",
+   "desde": "2026-12-26",
    "dias": 2,
-   "mm": 0.1,
+   "mm": 11.1,
    "fuentes": [
     {
      "fuente": "campo",
      "desfase_dias": 1,
-     "escala": 1.73,
-     "r": 0.6
+     "escala": 1.76,
+     "r": 0.59
     }
    ],
-   "hasta": "2026-12-26"
+   "hasta": "2026-12-27"
   },
   "cercano": {
-   "desde": "2026-12-25",
+   "desde": "2026-12-26",
    "dias": 2,
-   "mm": 0.0,
+   "mm": 9.3,
    "fuentes": [
     {
      "fuente": "campo",
      "desfase_dias": 1,
-     "escala": 1.09,
+     "escala": 1.11,
      "r": 0.62
     }
    ],
-   "hasta": "2026-12-26"
+   "hasta": "2026-12-27"
   },
   "medio": {
-   "desde": "2026-12-25",
+   "desde": "2026-12-26",
    "dias": 2,
-   "mm": 0.0,
+   "mm": 0.7,
    "fuentes": [
     {
      "fuente": "campo",
      "desfase_dias": 1,
      "escala": 0.68,
-     "r": 0.59
+     "r": 0.6
     }
    ],
-   "hasta": "2026-12-26"
+   "hasta": "2026-12-27"
   }
  },
  "lluvia_completada_pronostico": {
   "local": {
    "dias": [
-    "2026-12-27"
+    "2026-12-28"
    ],
-   "mm": 6.4
+   "mm": 11.1
   },
   "cercano": {
    "dias": [
-    "2026-12-27"
+    "2026-12-28"
    ],
-   "mm": 10.0
+   "mm": 6.6
   },
   "medio": {
    "dias": [
-    "2026-12-27"
+    "2026-12-28"
    ],
-   "mm": 17.8
+   "mm": 2.2
   },
   "alto": {
    "dias": [
-    "2026-12-25",
     "2026-12-26",
-    "2026-12-27"
+    "2026-12-27",
+    "2026-12-28"
    ],
-   "mm": 7.4
+   "mm": 6.6
   }
  },
  "fuente_lluvia_futura": {
-  "fuente": "promedio GFS + ECMWF (Open-Meteo) + WRF del SMN en los primeros 3 días",
-  "emitido": "2026-12-27T20:14-03:00 / 2026-12-27T15:00-03:00"
+  "fuente": "promedio GFS + ECMWF, datos abiertos de NOAA y ECMWF + WRF del SMN en los primeros 3 días",
+  "emitido": "2026-12-28T08:14-03:00 / 2026-12-28T03:00-03:00"
  },
  "respaldo_prefectura": {
   "Formosa": {
-   "medidoEn": "2026-12-27T18:00:00-03:00",
-   "valor": 10.25,
-   "diferencia_escala_m": 0.0,
-   "pares": 9,
-   "valor_escala_ina": 10.25
+   "medidoEn": "2026-12-28T06:00:00-03:00",
+   "valor": 10.32,
+   "diferencia_escala_m": 0.105,
+   "pares": 8,
+   "valor_escala_ina": 10.425
   },
   "Pilcomayo": {
-   "medidoEn": "2026-12-27T18:00:00-03:00",
-   "valor": 9.55,
-   "diferencia_escala_m": -0.055,
-   "pares": 8,
-   "valor_escala_ina": 9.495
+   "medidoEn": "2026-12-28T03:00:00-03:00",
+   "valor": 9.56,
+   "diferencia_escala_m": 0.01,
+   "pares": 4,
+   "valor_escala_ina": 9.57
+  },
+  "Corrientes": {
+   "medidoEn": "2026-12-28T06:00:00-03:00",
+   "valor": 8.27,
+   "diferencia_escala_m": 0.0,
+   "pares": 7,
+   "valor_escala_ina": 8.27
   }
  },
  "cruces": {
-  "evacuacion_central": "2026-12-28",
-  "evacuacion_p90": "2026-12-28",
-  "evacuacion_p10": "2026-12-28",
-  "pico_central": 11.18,
-  "fecha_pico_central": "2027-01-09"
+  "evacuacion_central": "2026-12-29",
+  "evacuacion_p90": "2026-12-29",
+  "evacuacion_p10": "2026-12-29",
+  "pico_central": 11.2,
+  "fecha_pico_central": "2027-01-06"
  },
  "pico": {
-  "central": 11.18,
-  "fecha": "2027-01-09",
-  "desde": "2027-01-05",
-  "hasta": "2027-01-10",
-  "bajo": 10.61,
-  "alto": 12.01,
+  "central": 11.2,
+  "fecha": "2027-01-06",
+  "desde": "2027-01-04",
+  "hasta": "2027-01-11",
+  "bajo": 10.71,
+  "alto": 11.99,
   "abierto": true
  },
  "pronostico": [
   {
-   "fecha": "2026-12-28",
+   "fecha": "2026-12-29",
    "k": 1,
-   "central": 10.37,
-   "p10": 10.29,
-   "p90": 10.5,
-   "propio": 10.38,
-   "con_ina": 10.38,
-   "ina": 10.32,
+   "central": 10.56,
+   "p10": 10.48,
+   "p90": 10.67,
+   "propio": 10.55,
+   "con_ina": 10.58,
+   "ina": 10.51,
    "pesos": {
     "propio": 0.46,
-    "con_ina": 0.4,
-    "ina": 0.14
+    "con_ina": 0.41,
+    "ina": 0.13
    },
-   "sin_lluvia_futura": 10.39,
-   "lineal": 10.39,
-   "boosting": 10.37,
+   "sin_lluvia_futura": 10.55,
+   "lineal": 10.57,
+   "boosting": 10.54,
    "cuantiles": [
-    10.27,
-    10.29,
-    10.32,
-    10.33,
-    10.34,
-    10.36,
-    10.38,
-    10.4,
-    10.42,
-    10.5,
-    10.55
-   ]
-  },
-  {
-   "fecha": "2026-12-29",
-   "k": 2,
-   "central": 10.5,
-   "p10": 10.4,
-   "p90": 10.69,
-   "propio": 10.51,
-   "con_ina": 10.52,
-   "ina": 10.41,
-   "pesos": {
-    "propio": 0.4,
-    "con_ina": 0.42,
-    "ina": 0.17
-   },
-   "sin_lluvia_futura": 10.5,
-   "lineal": 10.52,
-   "boosting": 10.49,
-   "cuantiles": [
-    10.37,
-    10.4,
-    10.42,
-    10.44,
     10.46,
     10.48,
-    10.54,
-    10.56,
-    10.62,
-    10.69,
-    10.78
+    10.52,
+    10.52,
+    10.53,
+    10.55,
+    10.57,
+    10.58,
+    10.6,
+    10.67,
+    10.73
    ]
   },
   {
    "fecha": "2026-12-30",
-   "k": 3,
-   "central": 10.62,
-   "p10": 10.42,
-   "p90": 10.88,
-   "propio": 10.62,
-   "con_ina": 10.69,
-   "ina": 10.5,
+   "k": 2,
+   "central": 10.69,
+   "p10": 10.59,
+   "p90": 10.86,
+   "propio": 10.69,
+   "con_ina": 10.72,
+   "ina": 10.6,
    "pesos": {
     "propio": 0.39,
-    "con_ina": 0.38,
-    "ina": 0.23
+    "con_ina": 0.45,
+    "ina": 0.16
    },
-   "sin_lluvia_futura": 10.6,
-   "lineal": 10.65,
-   "boosting": 10.59,
+   "sin_lluvia_futura": 10.68,
+   "lineal": 10.69,
+   "boosting": 10.68,
    "cuantiles": [
-    10.41,
-    10.42,
-    10.5,
-    10.52,
-    10.58,
-    10.6,
-    10.65,
+    10.56,
+    10.59,
+    10.62,
+    10.64,
+    10.66,
+    10.68,
     10.72,
-    10.8,
-    10.88,
-    10.93
+    10.74,
+    10.79,
+    10.86,
+    10.95
    ]
   },
   {
    "fecha": "2026-12-31",
-   "k": 4,
-   "central": 10.74,
-   "p10": 10.46,
+   "k": 3,
+   "central": 10.78,
+   "p10": 10.59,
    "p90": 11.01,
-   "propio": 10.73,
-   "con_ina": 10.84,
-   "ina": 10.54,
+   "propio": 10.77,
+   "con_ina": 10.88,
+   "ina": 10.64,
    "pesos": {
-    "propio": 0.36,
-    "con_ina": 0.42,
-    "ina": 0.22
+    "propio": 0.41,
+    "con_ina": 0.37,
+    "ina": 0.23
    },
-   "sin_lluvia_futura": 10.66,
-   "lineal": 10.78,
-   "boosting": 10.68,
+   "sin_lluvia_futura": 10.75,
+   "lineal": 10.81,
+   "boosting": 10.73,
    "cuantiles": [
-    10.38,
-    10.46,
-    10.57,
-    10.65,
-    10.68,
+    10.58,
+    10.59,
+    10.67,
     10.73,
-    10.78,
-    10.86,
-    10.97,
+    10.75,
+    10.77,
+    10.82,
+    10.88,
+    10.94,
     11.01,
     11.06
    ]
   },
   {
    "fecha": "2027-01-01",
-   "k": 5,
-   "central": 10.84,
-   "p10": 10.53,
-   "p90": 11.16,
-   "propio": 10.82,
-   "con_ina": 10.97,
-   "ina": 10.61,
+   "k": 4,
+   "central": 10.89,
+   "p10": 10.62,
+   "p90": 11.14,
+   "propio": 10.86,
+   "con_ina": 11.01,
+   "ina": 10.72,
    "pesos": {
-    "propio": 0.39,
+    "propio": 0.38,
     "con_ina": 0.4,
-    "ina": 0.22
+    "ina": 0.21
    },
-   "sin_lluvia_futura": 10.73,
-   "lineal": 10.89,
-   "boosting": 10.75,
+   "sin_lluvia_futura": 10.81,
+   "lineal": 10.91,
+   "boosting": 10.81,
    "cuantiles": [
-    10.41,
-    10.53,
-    10.64,
-    10.73,
-    10.81,
+    10.54,
+    10.62,
+    10.72,
+    10.8,
     10.85,
     10.89,
-    10.97,
-    11.09,
-    11.16,
-    11.23
+    10.93,
+    11.0,
+    11.1,
+    11.14,
+    11.18
    ]
   },
   {
    "fecha": "2027-01-02",
-   "k": 6,
-   "central": 10.93,
-   "p10": 10.55,
-   "p90": 11.32,
-   "propio": 10.91,
-   "con_ina": 11.06,
-   "ina": 10.75,
+   "k": 5,
+   "central": 10.99,
+   "p10": 10.69,
+   "p90": 11.29,
+   "propio": 10.96,
+   "con_ina": 11.1,
+   "ina": 10.85,
    "pesos": {
-    "propio": 0.35,
+    "propio": 0.39,
     "con_ina": 0.4,
-    "ina": 0.25
+    "ina": 0.21
    },
-   "sin_lluvia_futura": 10.79,
-   "lineal": 10.98,
-   "boosting": 10.84,
+   "sin_lluvia_futura": 10.88,
+   "lineal": 10.99,
+   "boosting": 10.93,
    "cuantiles": [
-    10.43,
-    10.55,
-    10.67,
+    10.58,
+    10.69,
     10.79,
-    10.88,
+    10.87,
     10.95,
-    11.01,
-    11.08,
-    11.23,
-    11.32,
-    11.38
+    11.0,
+    11.04,
+    11.13,
+    11.22,
+    11.29,
+    11.35
    ]
   },
   {
    "fecha": "2027-01-03",
-   "k": 7,
-   "central": 11.01,
-   "p10": 10.56,
-   "p90": 11.44,
-   "propio": 10.99,
-   "con_ina": 11.14,
-   "ina": 10.89,
+   "k": 6,
+   "central": 11.07,
+   "p10": 10.7,
+   "p90": 11.42,
+   "propio": 11.02,
+   "con_ina": 11.16,
+   "ina": 10.99,
    "pesos": {
-    "propio": 0.37,
-    "con_ina": 0.35,
-    "ina": 0.28
+    "propio": 0.39,
+    "con_ina": 0.41,
+    "ina": 0.2
    },
-   "sin_lluvia_futura": 10.84,
+   "sin_lluvia_futura": 10.91,
    "lineal": 11.05,
-   "boosting": 10.93,
+   "boosting": 10.99,
    "cuantiles": [
-    10.35,
-    10.56,
-    10.63,
-    10.82,
-    10.95,
-    11.05,
-    11.14,
-    11.23,
+    10.59,
+    10.7,
+    10.81,
+    10.9,
+    11.01,
+    11.11,
+    11.17,
+    11.22,
     11.36,
-    11.44,
-    11.49
+    11.42,
+    11.48
    ]
   },
   {
    "fecha": "2027-01-04",
-   "k": 8,
-   "central": 11.07,
-   "p10": 10.58,
-   "p90": 11.61,
-   "propio": 11.02,
-   "con_ina": 11.2,
-   "ina": 11.0,
+   "k": 7,
+   "central": 11.14,
+   "p10": 10.69,
+   "p90": 11.53,
+   "propio": 11.04,
+   "con_ina": 11.28,
+   "ina": 11.1,
    "pesos": {
-    "propio": 0.37,
-    "con_ina": 0.34,
-    "ina": 0.3
+    "propio": 0.41,
+    "con_ina": 0.36,
+    "ina": 0.23
    },
-   "sin_lluvia_futura": 10.83,
-   "lineal": 11.1,
-   "boosting": 10.94,
+   "sin_lluvia_futura": 10.91,
+   "lineal": 11.09,
+   "boosting": 10.99,
    "cuantiles": [
-    10.36,
-    10.58,
+    10.52,
+    10.69,
     10.77,
-    10.85,
-    11.01,
-    11.09,
-    11.24,
-    11.39,
-    11.49,
-    11.61,
-    11.71
+    10.95,
+    11.08,
+    11.2,
+    11.27,
+    11.4,
+    11.46,
+    11.53,
+    11.58
    ]
   },
   {
    "fecha": "2027-01-05",
-   "k": 9,
-   "central": 11.15,
-   "p10": 10.61,
-   "p90": 11.72,
-   "propio": 11.1,
-   "con_ina": null,
-   "ina": null,
-   "pesos": {
-    "propio + ajuste INA": 1.0
-   },
-   "sin_lluvia_futura": 10.87,
-   "lineal": 11.15,
-   "boosting": 11.04,
-   "cuantiles": [
-    10.4,
-    10.61,
-    10.81,
-    10.89,
-    11.13,
-    11.19,
-    11.33,
-    11.52,
-    11.62,
-    11.72,
-    11.79
-   ]
-  },
-  {
-   "fecha": "2027-01-06",
-   "k": 10,
-   "central": 11.12,
-   "p10": 10.5,
-   "p90": 11.73,
-   "propio": 11.07,
-   "con_ina": null,
-   "ina": null,
-   "pesos": {
-    "propio + ajuste INA": 1.0
-   },
-   "sin_lluvia_futura": 10.81,
-   "lineal": 11.18,
-   "boosting": 10.97,
-   "cuantiles": [
-    10.32,
-    10.5,
-    10.75,
-    10.84,
-    11.08,
-    11.15,
-    11.33,
-    11.46,
-    11.67,
-    11.73,
-    11.88
-   ]
-  },
-  {
-   "fecha": "2027-01-07",
-   "k": 11,
-   "central": 11.11,
-   "p10": 10.41,
-   "p90": 11.77,
-   "propio": 11.06,
-   "con_ina": null,
-   "ina": null,
-   "pesos": {
-    "propio + ajuste INA": 1.0
-   },
-   "sin_lluvia_futura": 10.77,
-   "lineal": 11.2,
-   "boosting": 10.93,
-   "cuantiles": [
-    10.28,
-    10.41,
-    10.57,
-    10.76,
-    11.04,
-    11.18,
-    11.36,
-    11.47,
-    11.68,
-    11.77,
-    11.81
-   ]
-  },
-  {
-   "fecha": "2027-01-08",
-   "k": 12,
-   "central": 11.15,
-   "p10": 10.46,
-   "p90": 11.88,
-   "propio": 11.1,
-   "con_ina": null,
-   "ina": null,
-   "pesos": {
-    "propio + ajuste INA": 1.0
-   },
-   "sin_lluvia_futura": 10.78,
-   "lineal": 11.22,
-   "boosting": 10.99,
-   "cuantiles": [
-    10.28,
-    10.46,
-    10.61,
-    10.81,
-    11.06,
-    11.22,
-    11.39,
-    11.56,
-    11.79,
-    11.88,
-    12.07
-   ]
-  },
-  {
-   "fecha": "2027-01-09",
-   "k": 13,
-   "central": 11.18,
-   "p10": 10.42,
-   "p90": 11.99,
-   "propio": 11.13,
-   "con_ina": null,
-   "ina": null,
-   "pesos": {
-    "propio + ajuste INA": 1.0
-   },
-   "sin_lluvia_futura": 10.75,
-   "lineal": 11.22,
-   "boosting": 11.03,
-   "cuantiles": [
-    10.23,
-    10.42,
-    10.62,
-    10.86,
-    11.06,
-    11.26,
-    11.44,
-    11.65,
-    11.81,
-    11.99,
-    12.15
-   ]
-  },
-  {
-   "fecha": "2027-01-10",
-   "k": 14,
-   "central": 11.14,
-   "p10": 10.35,
-   "p90": 12.01,
+   "k": 8,
+   "central": 11.19,
+   "p10": 10.71,
+   "p90": 11.67,
    "propio": 11.09,
    "con_ina": null,
    "ina": null,
    "pesos": {
     "propio + ajuste INA": 1.0
    },
-   "sin_lluvia_futura": 10.7,
-   "lineal": 11.23,
-   "boosting": 10.95,
+   "sin_lluvia_futura": 10.92,
+   "lineal": 11.12,
+   "boosting": 11.06,
    "cuantiles": [
-    10.15,
-    10.35,
-    10.54,
-    10.88,
-    10.99,
-    11.23,
-    11.5,
+    10.5,
+    10.71,
+    10.86,
+    10.93,
+    11.14,
+    11.24,
+    11.39,
+    11.52,
+    11.57,
+    11.67,
+    11.77
+   ]
+  },
+  {
+   "fecha": "2027-01-06",
+   "k": 9,
+   "central": 11.2,
+   "p10": 10.64,
+   "p90": 11.68,
+   "propio": 11.1,
+   "con_ina": null,
+   "ina": null,
+   "pesos": {
+    "propio + ajuste INA": 1.0
+   },
+   "sin_lluvia_futura": 10.92,
+   "lineal": 11.13,
+   "boosting": 11.08,
+   "cuantiles": [
+    10.44,
+    10.64,
+    10.78,
+    10.89,
+    11.13,
+    11.3,
+    11.48,
+    11.55,
+    11.61,
     11.68,
-    11.86,
-    12.01,
-    12.21
+    11.75
+   ]
+  },
+  {
+   "fecha": "2027-01-07",
+   "k": 10,
+   "central": 11.19,
+   "p10": 10.56,
+   "p90": 11.76,
+   "propio": 11.09,
+   "con_ina": null,
+   "ina": null,
+   "pesos": {
+    "propio + ajuste INA": 1.0
+   },
+   "sin_lluvia_futura": 10.91,
+   "lineal": 11.14,
+   "boosting": 11.05,
+   "cuantiles": [
+    10.38,
+    10.56,
+    10.73,
+    10.87,
+    11.14,
+    11.3,
+    11.44,
+    11.57,
+    11.67,
+    11.76,
+    11.85
+   ]
+  },
+  {
+   "fecha": "2027-01-08",
+   "k": 11,
+   "central": 11.16,
+   "p10": 10.46,
+   "p90": 11.75,
+   "propio": 11.06,
+   "con_ina": null,
+   "ina": null,
+   "pesos": {
+    "propio + ajuste INA": 1.0
+   },
+   "sin_lluvia_futura": 10.86,
+   "lineal": 11.14,
+   "boosting": 10.98,
+   "cuantiles": [
+    10.33,
+    10.46,
+    10.56,
+    10.78,
+    11.04,
+    11.29,
+    11.42,
+    11.58,
+    11.67,
+    11.75,
+    11.86
+   ]
+  },
+  {
+   "fecha": "2027-01-09",
+   "k": 12,
+   "central": 11.17,
+   "p10": 10.4,
+   "p90": 11.8,
+   "propio": 11.07,
+   "con_ina": null,
+   "ina": null,
+   "pesos": {
+    "propio + ajuste INA": 1.0
+   },
+   "sin_lluvia_futura": 10.8,
+   "lineal": 11.13,
+   "boosting": 11.01,
+   "cuantiles": [
+    10.29,
+    10.4,
+    10.6,
+    10.79,
+    11.06,
+    11.32,
+    11.47,
+    11.67,
+    11.72,
+    11.8,
+    11.98
+   ]
+  },
+  {
+   "fecha": "2027-01-10",
+   "k": 13,
+   "central": 11.16,
+   "p10": 10.36,
+   "p90": 11.88,
+   "propio": 11.06,
+   "con_ina": null,
+   "ina": null,
+   "pesos": {
+    "propio + ajuste INA": 1.0
+   },
+   "sin_lluvia_futura": 10.78,
+   "lineal": 11.11,
+   "boosting": 11.01,
+   "cuantiles": [
+    10.21,
+    10.36,
+    10.58,
+    10.79,
+    10.99,
+    11.32,
+    11.5,
+    11.67,
+    11.73,
+    11.88,
+    12.06
+   ]
+  },
+  {
+   "fecha": "2027-01-11",
+   "k": 14,
+   "central": 11.13,
+   "p10": 10.32,
+   "p90": 11.99,
+   "propio": 11.03,
+   "con_ina": null,
+   "ina": null,
+   "pesos": {
+    "propio + ajuste INA": 1.0
+   },
+   "sin_lluvia_futura": 10.68,
+   "lineal": 11.09,
+   "boosting": 10.97,
+   "cuantiles": [
+    10.13,
+    10.32,
+    10.5,
+    10.82,
+    10.94,
+    11.32,
+    11.54,
+    11.68,
+    11.79,
+    11.99,
+    12.14
    ]
   }
  ],
@@ -691,12 +696,6 @@
   "F": "última corrida"
  },
  "observado": [
-  {
-   "fecha": "2026-10-13",
-   "F": 3.64,
-   "P": 2.58,
-   "C": 5.32
-  },
   {
    "fecha": "2026-10-14",
    "F": 3.86,
@@ -1143,9 +1142,15 @@
   },
   {
    "fecha": "2026-12-27",
-   "F": 10.25,
+   "F": 10.28,
    "P": 9.49,
    "C": 8.23
+  },
+  {
+   "fecha": "2026-12-28",
+   "F": 10.42,
+   "P": 9.57,
+   "C": 8.27
   }
  ],
  "validacion": [
@@ -1214,199 +1219,202 @@
   {
    "k": 1,
    "fuente": "con_ina",
-   "n": 10,
-   "rmse_cm": 5.7,
-   "sesgo_cm": -1.4
+   "n": 11,
+   "rmse_cm": 5.5,
+   "sesgo_cm": -2.0
   },
   {
    "k": 1,
    "fuente": "propio",
-   "n": 10,
-   "rmse_cm": 6.0,
-   "sesgo_cm": -2.9
+   "n": 11,
+   "rmse_cm": 5.8,
+   "sesgo_cm": -3.3
   },
   {
    "k": 1,
    "fuente": "ina",
-   "n": 10,
-   "rmse_cm": 10.1,
-   "sesgo_cm": -2.8
+   "n": 11,
+   "rmse_cm": 10.3,
+   "sesgo_cm": -3.8
   },
   {
    "k": 2,
    "fuente": "con_ina",
-   "n": 9,
-   "rmse_cm": 8.2,
-   "sesgo_cm": -1.7
+   "n": 10,
+   "rmse_cm": 7.6,
+   "sesgo_cm": -1.3
   },
   {
    "k": 2,
    "fuente": "propio",
-   "n": 9,
-   "rmse_cm": 10.4,
-   "sesgo_cm": -6.3
+   "n": 10,
+   "rmse_cm": 10.0,
+   "sesgo_cm": -6.2
   },
   {
    "k": 2,
    "fuente": "ina",
-   "n": 9,
-   "rmse_cm": 12.9,
-   "sesgo_cm": -3.0
+   "n": 10,
+   "rmse_cm": 12.8,
+   "sesgo_cm": -3.9
   },
   {
    "k": 3,
    "fuente": "con_ina",
-   "n": 8,
-   "rmse_cm": 9.6,
-   "sesgo_cm": -0.6
+   "n": 9,
+   "rmse_cm": 9.8,
+   "sesgo_cm": 0.6
   },
   {
    "k": 3,
    "fuente": "propio",
-   "n": 8,
-   "rmse_cm": 15.5,
+   "n": 9,
+   "rmse_cm": 14.8,
    "sesgo_cm": -9.2
   },
   {
    "k": 3,
    "fuente": "ina",
-   "n": 8,
+   "n": 9,
    "rmse_cm": 14.4,
-   "sesgo_cm": 0.4
+   "sesgo_cm": -1.4
   },
   {
    "k": 4,
    "fuente": "con_ina",
-   "n": 7,
-   "rmse_cm": 11.8,
-   "sesgo_cm": -2.0
+   "n": 8,
+   "rmse_cm": 12.3,
+   "sesgo_cm": -0.1
   },
   {
    "k": 4,
    "fuente": "propio",
-   "n": 7,
-   "rmse_cm": 23.8,
-   "sesgo_cm": -14.9
+   "n": 8,
+   "rmse_cm": 22.2,
+   "sesgo_cm": -13.7
   },
   {
    "k": 4,
    "fuente": "ina",
-   "n": 7,
-   "rmse_cm": 19.1,
-   "sesgo_cm": 5.7
+   "n": 8,
+   "rmse_cm": 19.0,
+   "sesgo_cm": 2.8
   },
   {
    "k": 5,
    "fuente": "con_ina",
-   "n": 6,
-   "rmse_cm": 13.0,
-   "sesgo_cm": -2.3
+   "n": 7,
+   "rmse_cm": 12.4,
+   "sesgo_cm": -0.8
   },
   {
    "k": 5,
    "fuente": "propio",
+   "n": 7,
+   "rmse_cm": 30.0,
+   "sesgo_cm": -17.6
+  },
+  {
+   "k": 5,
+   "fuente": "ina",
+   "n": 7,
+   "rmse_cm": 24.3,
+   "sesgo_cm": 10.4
+  },
+  {
+   "k": 6,
+   "fuente": "con_ina",
    "n": 6,
+   "rmse_cm": 15.6,
+   "sesgo_cm": -1.7
+  },
+  {
+   "k": 6,
+   "fuente": "propio",
+   "n": 6,
+   "rmse_cm": 39.4,
+   "sesgo_cm": -26.6
+  },
+  {
+   "k": 6,
+   "fuente": "ina",
+   "n": 6,
+   "rmse_cm": 31.2,
+   "sesgo_cm": 21.1
+  },
+  {
+   "k": 7,
+   "fuente": "con_ina",
+   "n": 5,
+   "rmse_cm": 17.5,
+   "sesgo_cm": -3.1
+  },
+  {
+   "k": 7,
+   "fuente": "propio",
+   "n": 5,
+   "rmse_cm": 52.5,
+   "sesgo_cm": -40.5
+  },
+  {
+   "k": 7,
+   "fuente": "ina",
+   "n": 5,
    "rmse_cm": 32.3,
-   "sesgo_cm": -21.3
-  },
-  {
-   "k": 5,
-   "fuente": "ina",
-   "n": 6,
-   "rmse_cm": 25.4,
-   "sesgo_cm": 16.3
-  },
-  {
-   "k": 6,
-   "fuente": "con_ina",
-   "n": 5,
-   "rmse_cm": 16.1,
-   "sesgo_cm": -4.6
-  },
-  {
-   "k": 6,
-   "fuente": "propio",
-   "n": 5,
-   "rmse_cm": 43.3,
-   "sesgo_cm": -31.6
-  },
-  {
-   "k": 6,
-   "fuente": "ina",
-   "n": 5,
-   "rmse_cm": 28.3,
-   "sesgo_cm": 16.8
-  },
-  {
-   "k": 7,
-   "fuente": "con_ina",
-   "n": 4,
-   "rmse_cm": 18.0,
-   "sesgo_cm": -7.2
-  },
-  {
-   "k": 7,
-   "fuente": "propio",
-   "n": 4,
-   "rmse_cm": 58.3,
-   "sesgo_cm": -52.2
-  },
-  {
-   "k": 7,
-   "fuente": "ina",
-   "n": 4,
-   "rmse_cm": 29.4,
-   "sesgo_cm": 15.8
+   "sesgo_cm": 20.7
   },
   {
    "k": 8,
    "fuente": "con_ina",
-   "n": 3,
-   "rmse_cm": 24.1,
-   "sesgo_cm": -13.3
+   "n": 4,
+   "rmse_cm": 20.4,
+   "sesgo_cm": -9.9
   },
   {
    "k": 8,
    "fuente": "propio",
-   "n": 3,
-   "rmse_cm": 77.4,
-   "sesgo_cm": -73.7
+   "n": 4,
+   "rmse_cm": 68.4,
+   "sesgo_cm": -61.6
   },
   {
    "k": 8,
    "fuente": "ina",
-   "n": 3,
-   "rmse_cm": 33.9,
-   "sesgo_cm": 16.0
+   "n": 4,
+   "rmse_cm": 30.1,
+   "sesgo_cm": 16.9
   },
   {
    "k": 9,
    "fuente": "propio",
-   "n": 2,
-   "rmse_cm": 104.7,
-   "sesgo_cm": -103.5
+   "n": 3,
+   "rmse_cm": 91.1,
+   "sesgo_cm": -86.5
   },
   {
    "k": 10,
    "fuente": "propio",
-   "n": 1,
-   "rmse_cm": 125.0,
-   "sesgo_cm": -125.0
-  }
- ],
- "n_verificados": 159,
- "ina_P": [
-  {
-   "fecha": "2026-12-28",
-   "v": 9.57
+   "n": 2,
+   "rmse_cm": 116.4,
+   "sesgo_cm": -115.7
   },
   {
+   "k": 11,
+   "fuente": "propio",
+   "n": 1,
+   "rmse_cm": 135.5,
+   "sesgo_cm": -135.5
+  }
+ ],
+ "n_verificados": 186,
+ "ina_P": [
+  {
    "fecha": "2026-12-29",
-   "v": 9.76
+   "v": 9.77
   },
   {
    "fecha": "2026-12-30",
-   "v": 9.9
+   "v": 9.91
   },
   {
    "fecha": "2026-12-31",
@@ -1414,11 +1422,11 @@
   },
   {
    "fecha": "2027-01-01",
-   "v": 10.04
+   "v": 10.05
   },
   {
    "fecha": "2027-01-02",
-   "v": 10.04
+   "v": 10.05
   },
   {
    "fecha": "2027-01-03",
@@ -1430,10 +1438,6 @@
   }
  ],
  "ina_C": [
-  {
-   "fecha": "2026-12-28",
-   "v": 8.27
-  },
   {
    "fecha": "2026-12-29",
    "v": 8.31
@@ -1452,7 +1456,7 @@
   },
   {
    "fecha": "2027-01-02",
-   "v": 8.0
+   "v": 8.01
   },
   {
    "fecha": "2027-01-03",
@@ -1483,49 +1487,49 @@
    0.95
   ],
   "n_similares": 60,
-  "desfase_hoy": 1.27,
+  "desfase_hoy": 1.18,
   "subida_3d_hoy": 0.49,
   "factor": {
-   "1": 1.91,
-   "2": 1.91,
-   "3": 1.91,
-   "4": 1.91,
-   "5": 1.91,
-   "6": 1.91,
-   "7": 1.91,
-   "8": 1.91,
-   "9": 1.91,
-   "10": 1.91,
-   "11": 1.91,
-   "12": 1.91,
-   "13": 1.91,
-   "14": 1.91
+   "1": 1.79,
+   "2": 1.79,
+   "3": 1.79,
+   "4": 1.79,
+   "5": 1.79,
+   "6": 1.79,
+   "7": 1.79,
+   "8": 1.79,
+   "9": 1.79,
+   "10": 1.79,
+   "11": 1.79,
+   "12": 1.79,
+   "13": 1.79,
+   "14": 1.79
   },
   "factor_sin_tope": {
-   "1": 1.91,
-   "2": 1.91,
-   "3": 1.91,
-   "4": 1.91,
-   "5": 1.91,
-   "6": 1.91,
-   "7": 1.91,
-   "8": 1.91,
-   "9": 1.91,
-   "10": 1.91,
-   "11": 1.91,
-   "12": 1.91,
-   "13": 1.91,
-   "14": 1.91
+   "1": 1.79,
+   "2": 1.79,
+   "3": 1.79,
+   "4": 1.79,
+   "5": 1.79,
+   "6": 1.79,
+   "7": 1.79,
+   "8": 1.79,
+   "9": 1.79,
+   "10": 1.79,
+   "11": 1.79,
+   "12": 1.79,
+   "13": 1.79,
+   "14": 1.79
   },
   "factor_max": 2.0,
   "episodios": {
    "2014-01": 1,
    "2015-12": 24,
    "2018-01": 7,
-   "2019-03": 3,
-   "2019-04": 8,
+   "2019-03": 5,
+   "2019-04": 12,
    "2021-02": 2,
-   "2023-03": 15
+   "2023-03": 9
   }
  },
  "casos_crecida_banda": 60
