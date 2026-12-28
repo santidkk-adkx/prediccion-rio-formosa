@@ -26,7 +26,7 @@ Salidas en `salida/`: `pronostico.json`, `pronostico.png`, `index.html` (página
 | Dato | Fuente | Host |
 |---|---|---|
 | Alturas diarias de Formosa (serie 57), Pilcomayo (55) y Corrientes (19), 2006–hoy | Prefectura vía API a5 del INA | alerta.ina.gob.ar |
-| Última lectura de Prefectura: completa el día que el INA todavía no cargó y, si es de las 18 h o más tarde, reemplaza el valor diario del INA de ese día. Antes se pasa a la escala del INA: se le suma la mediana de (valor diario del INA − lectura de Prefectura de la misma hora) en los últimos días, que salen de la variación a 24, 48 y 72 h que publica rioalert y del archivo `salida/lecturas_prefectura.csv` (en la crecida de diciembre de 2026, contra la lectura de las 6 h: Formosa +10 a +20 cm; Pilcomayo y Corrientes, casi 0). Ese valor solo lo usa el modelo (`actual` en `pronostico.json`): la página, la tarjeta, los gráficos y el mapa muestran como altura de hoy la lectura sin ajustes, con su hora (`lecturas`) | Prefectura vía rioalert | rioalert.com.ar |
+| Última lectura de Prefectura: completa el día que el INA todavía no cargó y, si es de las 18 h o más tarde, reemplaza el valor diario del INA de ese día. Antes se pasa a la escala del INA: en Formosa, donde el valor del INA equivale a la altura de las 18 h, se le suma lo que el río cambia desde la hora de la lectura hasta esa hora, al ritmo de las últimas 24 h (`modelo.diferencia_escala`); en Pilcomayo y Corrientes, la mediana de (valor diario del INA − lectura de Prefectura de la misma hora) en los últimos días, casi 0. Ese valor solo lo usa el modelo (`actual` en `pronostico.json`): la página, la tarjeta, los gráficos y el mapa muestran como altura de hoy la lectura sin ajustes, con su hora (`lecturas`) | Prefectura vía rioalert | rioalert.com.ar |
 | Pronóstico oficial del INA para Formosa (para comparar) | INA, calibrado 312 | alerta.ina.gob.ar |
 | Lluvia diaria en 7 puntos, 2006–hoy | NASA POWER (PRECTOTCORR) | power.larc.nasa.gov |
 | Historia 1988–2005 para entrenar (`historia/historia_1988_2005.csv`): Formosa = escala de Puerto Alberdi (enfrente) − 0,03 m (435 días comparados en 2014–2026: desvío 5 cm, picos de 2014 y 2016 iguales), sin dos tramos dudosos (17–29/7/1996 y noviembre de 2000 a 2005); Pilcomayo y Corrientes de las series históricas del INA; lluvia de NASA POWER en los mismos 7 puntos. Archivo fijo, no se descarga en cada corrida | Dirección de Meteorología e Hidrología del Paraguay, INA, NASA POWER | meteorologia.gov.py |
@@ -53,6 +53,8 @@ trabaja en la escala de cada puerto.
   Pilcomayo o la de Corrientes, se repite la última, de hasta 3 días.
 - Los carteles de récord y de tope de la defensa salen solo de una lectura de Prefectura, nunca del valor diario del INA
   (`familia.estado_hoy`).
+- Si el INA no responde, las alturas anteriores salen de `salida/alturas_ina.csv` (copia que se actualiza en cada corrida) y
+  su pronóstico, del último archivado (hasta 3 días; 7 el de Corrientes, que es semanal). Sin uno reciente, sigue el modelo propio.
 - Cada problema queda en `avisos` de `salida/pronostico.json` y se imprime al final de la corrida como `AVISO:`.
 
 El valor diario del INA para Formosa se parece a lo que Prefectura mide a la tarde: del 18 al 26/12/2026 coincidió con la
@@ -92,7 +94,7 @@ lectura de entre las 15 y las 20 h. Mientras el río sube, la de la mañana da u
    Cobertura de la banda 10–90 (nominal 80 %), dejando afuera cada año de 2006–2025, con Asunción,
    Concepción y Pilar: 78–79 % en todos los plazos; con Formosa por encima de 6,5 m, 88 % a 1 día y
    93 % a 14. En la crecida de diciembre de 2026 (modelo entrenado hasta 2025, sin lluvia futura,
-   días del 1 al 21/12) el río quedó por encima del rango en 28 de 55 casos a 8–12 días. Es la
+   días del 1 al 21/12) el río quedó por encima del rango en 60 de 90 casos a 8–12 días (contado el 28/12). Es la
    banda del modelo propio, sin la combinación con el INA. Estos números están escritos a mano en
    el pie de `plantilla_familia.html`: actualizarlos si cambia el modelo.
 6. **Pico como rango** (`pico` en el JSON): fechas en que el central queda a menos de 10 cm de su

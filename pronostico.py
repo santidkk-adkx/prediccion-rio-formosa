@@ -192,7 +192,8 @@ def _creibles(a, sid, serie):
     for f in a.itertuples():
         dia = pd.Timestamp(f.medido_en[:10])
         antes = serie[serie.index < dia]  # sin el día que se controla: su propia lectura no opina
-        dif, _ = M.diferencia_escala(sid, antes, {"medidoEn": f.medido_en, "valor": f.valor})
+        dif, _ = M.diferencia_escala(sid, antes, {"medidoEn": f.medido_en, "valor": f.valor,
+                                                   "variacion": {"h24": f.var_24h}})
         ok.append(not M.lectura_dudosa(sid, antes, dia, f.valor + dif, f.medido_en, f.valor))
     return a[ok]
 
@@ -229,8 +230,9 @@ def ultima_lectura(hoy, df, dias=3, archivo=SALIDA / "lecturas_prefectura.csv"):
 
 
 def avisos(hoy, corrida):
-    """Problemas con las lecturas de esta corrida, en palabras."""
-    out = [f"La lectura de {x['puerto']} de {x['medido_en'][:16].replace('T', ' ')} ({x['fuente']}, {x['valor']:.2f} m) se aparta "
+    """Problemas con las fuentes y las lecturas de esta corrida, en palabras."""
+    import datos
+    out = datos.AVISOS + [f"La lectura de {x['puerto']} de {x['medido_en'][:16].replace('T', ' ')} ({x['fuente']}, {x['valor']:.2f} m) se aparta "
            f"demasiado de las anteriores (cabía esperar unos {x['esperable']:.2f} m): no se usó. Verificarla en Prefectura."
            for x in M.LECTURAS_DUDOSAS]
     if hoy.date() < corrida:
@@ -251,7 +253,10 @@ def main():
             datos.lluvia_historica()
         except Exception as e:
             print("NASA POWER no respondió, se usan las lluvias guardadas:", e)
-        datos.lluvia_pronostico()
+        try:
+            datos.lluvia_pronostico()
+        except Exception as e:
+            print("GFS por cuenca del INA no disponible:", e)
         try:
             datos.lluvia_ina_reciente()
         except Exception as e:
@@ -359,11 +364,15 @@ def main():
         aplicar_banda(r, bandas[r["k"]]["q"], fu)
     pron = pd.DataFrame(filas)
 
-    ina = json.load(open(M.DATA / "ina_pronostico_formosa.json"))
-    ina_rows = ina["series"][0]["pronosticos"]
-    ina_df = (pd.DataFrame(ina_rows).assign(fecha=lambda d: (pd.to_datetime(d.timestart, utc=True)
-              .dt.tz_localize(None) - pd.Timedelta(hours=3)).dt.date.astype(str))
-              .pivot_table(index="fecha", columns="qualifier", values="valor").round(2))
+    ruta_ina = M.DATA / "ina_pronostico_formosa.json"
+    if ruta_ina.exists():
+        ina = json.load(open(ruta_ina))
+        ina_rows = ina["series"][0]["pronosticos"]
+        ina_df = (pd.DataFrame(ina_rows).assign(fecha=lambda d: (pd.to_datetime(d.timestart, utc=True)
+                  .dt.tz_localize(None) - pd.Timedelta(hours=3)).dt.date.astype(str))
+                  .pivot_table(index="fecha", columns="qualifier", values="valor").round(2))
+    else:  # el INA no respondió y no hay un pronóstico suyo reciente: queda el modelo propio
+        ina, ina_df = {}, pd.DataFrame(index=pd.Index([], name="fecha"))
 
     def cruce(col, nivel):
         r = pron[pron[col] >= nivel]

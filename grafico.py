@@ -42,7 +42,6 @@ def titular(s):
 def png(s, path):
     obs = pd.DataFrame(s["observado"]).assign(fecha=lambda d: pd.to_datetime(d.fecha))
     pr = pd.DataFrame(s["pronostico"]).assign(fecha=lambda d: pd.to_datetime(d.fecha))
-    ina = pd.DataFrame(s["ina"]).assign(fecha=lambda d: pd.to_datetime(d.fecha))
     lecturas = s.get("lecturas") or {}
     for c, x in lecturas.items():  # hoy se dibuja lo que midió Prefectura, no el valor pasado a la escala del INA
         obs.loc[obs.index[-1], c] = x["valor"]
