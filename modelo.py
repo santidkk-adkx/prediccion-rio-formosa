@@ -45,7 +45,7 @@ GFS_GRUPOS = {
 }
 # Nombre de la versión del modelo, que rangos.py guarda con cada corrida. Cambiarlo en todo cambio que
 # altere el pronóstico, el rango o las probabilidades, para no mezclar versiones al medir el acierto.
-VERSION = "2026-12-27 pesos vigentes"
+VERSION = "2026-12-28 escala por ritmo"
 
 NIVELES = {"alerta": 7.80, "evacuacion": 8.30}
 
@@ -58,6 +58,10 @@ NIVELES = {"alerta": 7.80, "evacuacion": 8.30}
 # todo el pronóstico sube o baja lo mismo: no se usa y queda en LECTURAS_DUDOSAS, para avisar y mostrarla
 # aparte. El límite crece con los días sin lectura; así, si el salto fuera real, se acepta al repetirse.
 DESVIO_MAX = {57: 0.25, 55: 0.35, 19: 0.75}
+
+# Primer año fuera de la validación: la crecida en curso empezó en 2026 y sigue en 2027. Ninguno de esos días
+# entra en la prueba ni en el entrenamiento de los años de prueba (el modelo del día sí los usa todos).
+AÑO_EN_CURSO = 2026
 LECTURAS_DUDOSAS = []
 
 
@@ -116,11 +120,25 @@ def _altura(sid):
     return s.sort_index()
 
 
+HORA_VALOR_INA = 18  # hora argentina a la que se parece el valor diario del INA en Formosa
+
+
 def diferencia_escala(sid, s, u, max_pares=10):
-    """Diferencia entre el valor diario del INA y la lectura de Prefectura de la misma hora del
-    día (INA − Prefectura), mediana de los días en que están los dos. Sale de la variación a 24,
-    48 y 72 h que publica rioalert y del archivo de lecturas de corridas anteriores."""
+    """Diferencia entre el valor diario del INA y una lectura de Prefectura (INA − Prefectura).
+
+    Formosa: el valor diario es lo que el río mide cerca de las 18 h, así que falta (o sobra) lo que
+    cambia desde la hora de la lectura, al ritmo de las últimas 24 h. En las 31 lecturas del 19 al
+    28/12/2026 acierta igual que la mediana de los días anteriores (error de 2 cm), que además quedaba
+    vieja al frenarse el río: habría seguido sumando unos 10 cm a la lectura de las 6 h.
+
+    Pilcomayo, Corrientes, o sin variación de 24 h: mediana de la diferencia, a la misma hora, de los
+    días en que están los dos. Sale de la variación a 24, 48 y 72 h que publica rioalert y del archivo
+    de lecturas de corridas anteriores."""
     hora = u["medidoEn"][11:13]
+    v24 = (u.get("variacion") or {}).get("h24")
+    if int(sid) == 57 and v24 is not None and pd.notna(v24):
+        ritmo = float(np.clip(float(v24), -DESVIO_MAX[57], DESVIO_MAX[57]))
+        return ritmo * (HORA_VALOR_INA - int(hora) - int(u["medidoEn"][14:16]) / 60) / 24, 1
     dia = pd.Timestamp(u["medidoEn"][:10])
     lect = {}
     for j, clave in ((0, None), (1, "h24"), (2, "h48"), (3, "h72")):
@@ -590,7 +608,7 @@ def _validar_año(df, columnas, k, yr):
     """Entrena sin el año yr y lo predice a k días. None si ese año no tiene casos."""
     y_all = df.F.shift(-k) - df.F
     test = df.index.year == yr
-    train = ~test & (df.index.year != 2026)
+    train = ~test & (df.index.year < AÑO_EN_CURSO)
     eq, _, _ = ajustar_equilibrio(df[train])
     # el equilibrio Pilcomayo-Asunción también se ajusta sin el año de prueba
     eqA = ajustar_equilibrio_AP(df[train]) if "A" in df else None
@@ -612,7 +630,7 @@ def _validar_año(df, columnas, k, yr):
 
 def validar(df, columnas, horizontes=(1, 3, 5, 7, 10, 14), años=None):
     """Validación cruzada por años completos: entrena sin el año y predice ese año."""
-    años = años or sorted(set(df.index.year) - {2026})
+    años = años or [a for a in sorted(set(df.index.year)) if a < AÑO_EN_CURSO]
     filas = en_paralelo(_validar_año, [(df, columnas, k, yr) for k in horizontes for yr in años])
     return pd.concat([f for f in filas if f is not None])
 
@@ -681,14 +699,14 @@ def validar_fut(df, columnas, horizontes=(1, 3, 5, 7), ruido_dia=0.0, seed=0):
     """Como validar(), con trayectoria futura. ruido_dia: desvío (m) por día de horizonte que se
     suma a P y C futuros en los años de prueba, para simular un pronóstico imperfecto."""
     rng = np.random.default_rng(seed)
-    años = sorted(set(df.index.year) - {2026})
+    años = [a for a in sorted(set(df.index.year)) if a < AÑO_EN_CURSO]
     filas = []
     for k in horizontes:
         y_all = df.F.shift(-k) - df.F
         fut_ok = futuro_observado(df, k)
         for yr in años:
             test = df.index.year == yr
-            train = ~test & (df.index.year != 2026)
+            train = ~test & (df.index.year < AÑO_EN_CURSO)
             eq, _, _ = ajustar_equilibrio(df[train])
             eqA = ajustar_equilibrio_AP(df[train]) if "A" in df else None
             eqL = ajustar_equilibrio_PL(df[train]) if "L" in df else None

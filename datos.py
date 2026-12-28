@@ -7,7 +7,7 @@ import json
 import time
 import urllib.error
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 DATA = Path(__file__).parent / "data"
@@ -44,7 +44,13 @@ GFS_AREAL = {
 INA_LLUVIA_OBS = {n: {"campo": sid + 2, "cpc": sid - 3} for n, sid in GFS_AREAL.items()}
 
 
+INA_CAIDO = False  # el servidor del INA no contesta: no se le insiste más en esta corrida
+AVISOS = []        # fuentes que faltaron en esta descarga y con qué se siguió, para mostrar al final
+
+
 def get(url, tries=4):
+    if INA_CAIDO and url.startswith(INA):
+        raise OSError("el INA no responde (ya se intentó en esta corrida)")
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "pronostico-rio/1.0", "Accept": "application/json"})
@@ -56,13 +62,58 @@ def get(url, tries=4):
             time.sleep(5 * (i + 1))
 
 
+# Copia de las alturas diarias del INA (una columna por serie), que se actualiza en cada corrida: con ella
+# el pronóstico sale aunque el servidor del INA no responda.
+ARCHIVO_ALTURAS = Path(__file__).parent / "salida" / "alturas_ina.csv"
+
+
 def alturas():
+    global INA_CAIDO
     hoy = (date.today() + timedelta(days=1)).isoformat()
-    for sid in ESTACIONES:
-        d = get(f"{INA}/obs/puntual/observaciones?series_id={sid}&tipo=puntual"
-                f"&timestart=2006-01-01&timeend={hoy}&format=json")
+    try:
+        bajadas = {}
+        for sid in ESTACIONES:
+            d = get(f"{INA}/obs/puntual/observaciones?series_id={sid}&tipo=puntual"
+                    f"&timestart=2006-01-01&timeend={hoy}&format=json")
+            print(f"alturas {ESTACIONES[sid]}: {len(d)} datos, último {d[-1]['timestart'][:10]} = {d[-1]['valor']}")
+            bajadas[sid] = d
+    except Exception as e:
+        if not ARCHIVO_ALTURAS.exists():
+            raise
+        # un error HTTP es de esa consulta; sin conexión, el resto de los pedidos al INA tampoco va a andar
+        INA_CAIDO = not isinstance(e, urllib.error.HTTPError)
+        _alturas_guardadas()
+        print("alturas del INA no disponibles, se usa la copia guardada:", e)
+        return
+    for sid, d in bajadas.items():
         (DATA / f"obs_{sid}.json").write_text(json.dumps(d))
-        print(f"alturas {ESTACIONES[sid]}: {len(d)} datos, último {d[-1]['timestart'][:10]} = {d[-1]['valor']}")
+    _guardar_alturas(bajadas)
+
+
+def _guardar_alturas(bajadas):
+    """Promedio por día argentino de cada serie, como lo calcula modelo._altura."""
+    dias = {}
+    for sid, d in bajadas.items():
+        for x in d:
+            t = datetime.fromisoformat(x["timestart"].replace("Z", "+00:00")).astimezone(timezone(timedelta(hours=-3)))
+            dias.setdefault(t.date().isoformat(), {}).setdefault(sid, []).append(float(x["valor"]))
+    lineas = ["fecha," + ",".join(str(s) for s in ESTACIONES)]
+    for dia in sorted(dias):
+        v = dias[dia]
+        lineas.append(dia + "," + ",".join(f"{sum(v[s]) / len(v[s]):.4f}".rstrip("0").rstrip(".") if s in v else ""
+                                           for s in ESTACIONES))
+    ARCHIVO_ALTURAS.write_text("\n".join(lineas) + "\n")
+
+
+def _alturas_guardadas():
+    """Rearma data/obs_*.json con la copia guardada; el día de hoy sale de la lectura de Prefectura."""
+    import csv
+    with open(ARCHIVO_ALTURAS, newline="") as f:
+        filas = list(csv.DictReader(f))
+    for sid in ESTACIONES:
+        d = [{"timestart": x["fecha"] + "T12:00:00.000Z", "valor": float(x[str(sid)])} for x in filas if x[str(sid)]]
+        (DATA / f"obs_{sid}.json").write_text(json.dumps(d))
+    AVISOS.append(f"El INA no respondió: las alturas anteriores salen de la copia guardada, hasta el {filas[-1]['fecha']}.")
 
 
 # Pronósticos oficiales del INA: (calibrado, serie) para Formosa, Pilcomayo y Corrientes
@@ -78,7 +129,13 @@ def pronostico_ina():
     """
     ARCHIVO_INA.mkdir(parents=True, exist_ok=True)
     for var, (cal, sid) in INA_PRONOS.items():
-        d = get(f"{INA}/sim/calibrados/{cal}/corridas/last?series_id={sid}&includeProno=true&format=json")
+        try:
+            d = get(f"{INA}/sim/calibrados/{cal}/corridas/last?series_id={sid}&includeProno=true&format=json")
+            d["series"][0]["pronosticos"][0]["timestart"]
+        except Exception as e:
+            print(f"pronóstico INA {var} no disponible:", e)
+            _pronostico_ina_guardado(var)
+            continue
         (DATA / f"ina_pronostico_{var}.json").write_text(json.dumps(d))
         emit = d.get("forecast_date", "")[:13].replace(":", "")
         filas = [{"t": x["timestart"], "q": x.get("qualifier"), "v": round(x["valor"], 3)}
@@ -87,7 +144,31 @@ def pronostico_ina():
             json.dumps({"var": var, "emitido": d.get("forecast_date"), "pronosticos": filas}))
         print(f"pronóstico INA {var} emitido {d.get('forecast_date')}, {len(filas)} valores")
     # compatibilidad con la versión anterior
-    (DATA / "ina_pronostico_formosa.json").write_text((DATA / "ina_pronostico_F.json").read_text())
+    if (DATA / "ina_pronostico_F.json").exists():
+        (DATA / "ina_pronostico_formosa.json").write_text((DATA / "ina_pronostico_F.json").read_text())
+
+
+# Antigüedad máxima (días) de un pronóstico archivado para usarlo si el INA no responde. El de Corrientes
+# sale una vez por semana.
+MAX_DIAS_GUARDADO = {"F": 3, "P": 3, "C": 7}
+
+
+def _pronostico_ina_guardado(var):
+    """Pone en data/ el último pronóstico archivado del INA; si es viejo, ninguno (sigue el modelo propio)."""
+    nombre = {"F": "Formosa", "P": "Pilcomayo", "C": "Corrientes"}[var]
+    archivos = sorted(ARCHIVO_INA.glob(f"{var}_*.json"))
+    d = json.loads(archivos[-1].read_text()) if archivos else None
+    if d is None or (date.today() - date.fromisoformat(d["emitido"][:10])).days > MAX_DIAS_GUARDADO[var]:
+        (DATA / f"ina_pronostico_{var}.json").unlink(missing_ok=True)
+        if var == "F":
+            (DATA / "ina_pronostico_formosa.json").unlink(missing_ok=True)
+        AVISOS.append(f"No se pudo leer el pronóstico del INA para {nombre} y no hay uno reciente guardado: se sigue sin él.")
+        return
+    (DATA / f"ina_pronostico_{var}.json").write_text(json.dumps({
+        "forecast_date": d["emitido"],
+        "series": [{"pronosticos": [{"timestart": x["t"], "qualifier": x["q"], "valor": x["v"]}
+                                    for x in d["pronosticos"]]}]}))
+    AVISOS.append(f"No se pudo leer el pronóstico del INA para {nombre}: se usó el guardado del {d['emitido'][:10]}.")
 
 
 # Respaldo: lectura más reciente de Prefectura vía rioalert.com.ar, que la publica a primera hora;

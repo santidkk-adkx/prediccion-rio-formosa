@@ -443,7 +443,8 @@ def despues(r, s, filas):
             "<p>Hay muy pocos antecedentes de una crecida como esta, así que estos números pueden cambiar mucho de un día "
             "para el otro, para arriba o para abajo. Sirven para seguir la tendencia, no como una altura anunciada.</p>"
             f'<p>Con los datos de hoy, el máximo de los {ultimo} días daría unos {_m(pk["central"])} m, '
-            f'y puede quedar entre {_m(pk["bajo"])} y {_m(pk["alto"])}.</p>'
+            f'y puede quedar entre {_m(pk["bajo"])} y {_m(pk["alto"])}.'
+            + (" El río podría seguir subiendo después de esos días." if pk.get("abierto") else "") + "</p>"
             + (f"<p>Probabilidad aproximada de pasar cada altura en {ultimo} días:</p><ul>{prob}</ul>" if prob else "")
             + f'<ul class="dias">\n{filas}\n</ul></details>')
 
