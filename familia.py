@@ -124,6 +124,8 @@ def referencias(s, f0):
         x = {k: r.get(k) for k in ("id", "nombre", "corto", "altura", "tipo", "incertidumbre", "visible",
                                    "color", "texto", "fuentes")}
         x["ya_superada"] = h is not None and f0 > h
+        if x["ya_superada"] and r.get("texto_superada"):
+            x["texto"] = r["texto_superada"]
         x["prob"] = None
         x["fecha_central"] = None
         if h is not None and not x["ya_superada"]:
@@ -307,6 +309,8 @@ def resumen(s):
     gen = datetime.fromisoformat(s["generado"]) - timedelta(hours=3)  # la corrida guarda hora UTC
     return {
         "hoy": hoy["fecha"], "f0": f0, "hora": hora, "base": base, "cambio_cm": cambio,
+        # el INA carga el día cerca del mediodía: hasta entonces, su valor es una estimación propia
+        "base_estimada": "Formosa" in (s.get("respaldo_prefectura") or {}),
         "lapso": "desde ayer" if var is None else "en 24 horas", "estado": estado_hoy(s, f0, hora),
         "confirmada": altura_confirmada(s, f0, hora), "atraso": max(0, (gen.date() - _d(hoy["fecha"]).date()).days),
         "frase": frase, "manana": pron[0], "semana": w, "dias": sem, "ina": pronostico_ina(s, base), "pico": pk, "refs": refs,
@@ -360,8 +364,10 @@ def nota_escala(r):
     dif = round((r["base"] - r["f0"]) * 100)
     if dif == 0:
         return "Es la lectura de Prefectura, sin ajustes."
+    dia = "ese día" if r["atraso"] else "hoy"
+    valor = f"para {dia} estimo en" if r.get("base_estimada") else f"{dia} da"
     return (f"Es la lectura de Prefectura, sin ajustes. El pronóstico usa la escala diaria del INA, que "
-            f"{'ese día' if r['atraso'] else 'hoy'} da {_m(r['base'])} m ({abs(dif)} cm {'más' if dif > 0 else 'menos'}) "
+            f"{valor} {_m(r['base'])} m ({abs(dif)} cm {'más' if dif > 0 else 'menos'}) "
             "y se parece a lo que se mide en el puerto a la tarde. Mientras el río sube, a la mañana vas a leer algo "
             "menos que lo pronosticado para ese día.")
 
@@ -569,9 +575,10 @@ def _escalones(niv):
 SIGNIFICADO = {
     "alerta": "Nivel de alerta: el río está alto y hay que estar atentos.",
     "evacuacion": "Nivel de evacuación: desde esta altura empiezan las evacuaciones en las zonas bajas.",
-    "c83": "Crecida de 1983, la mayor registrada en Formosa antes de la actual. Por encima es récord histórico.",
+    "c83": "Crecida de 1983, la mayor registrada en Formosa hasta ahora. Por encima es récord histórico.",
     "defensa": "Tope de la defensa, según el valor oficial más bajo (otras fuentes dan 12 m). Desde acá el agua podría pasar por encima.",
 }
+SIGNIFICADO_C83_SUPERADA = "Crecida de 1983, la mayor registrada en Formosa antes de la actual."
 
 
 def items_niveles(r):
@@ -580,7 +587,7 @@ def items_niveles(r):
         if e == "alerta" and r["f0"] >= r["niveles"]["evacuacion"]:
             continue  # ya quedó atrás
         ya = " <b>Ya se superó.</b>" if (r["confirmada"] if e in ("c83", "defensa") else r["f0"]) > h else ""
-        out.append(f'<dt><span class="sw" style="background:{ESTADOS[e][0]}"></span>{_m(h)} m</dt><dd>{SIGNIFICADO[e]}{ya}</dd>')
+        out.append(f'<dt><span class="sw" style="background:{ESTADOS[e][0]}"></span>{_m(h)} m</dt><dd>{SIGNIFICADO_C83_SUPERADA if e == "c83" and ya else SIGNIFICADO[e]}{ya}</dd>')
     return "\n    ".join(out)
 
 
