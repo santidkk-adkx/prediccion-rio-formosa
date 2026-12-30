@@ -9,15 +9,16 @@
    "tipo": "historico",
    "visible": true,
    "color": "#5c5c5c",
-   "texto": "La mayor crecida registrada en Formosa antes de la actual.",
+   "texto": "La mayor crecida registrada en Formosa hasta ahora.",
+   "texto_superada": "La mayor crecida registrada en Formosa antes de la actual.",
    "fuentes": [
     {
-     "texto": "Infocampo (ministro de Gobierno de Formosa)",
+     "texto": "Infocampo (2014)",
      "url": "https://www.infocampo.com.ar/?p=308533"
     },
     {
-     "texto": "Estudio de la UNC (revista Síntesis)",
-     "url": "https://revistas.psi.unc.edu.ar/index.php/sintesis/article/download/12225/12554/32312"
+     "texto": "El Comercial (27/12/2026)",
+     "url": "https://www.elcomercial.com.ar/59670-el-rio-paraguay-llego-a-los-1020-metros-en-formosa-y-quedo-a-53-centimetros-del-record-historico-de-1983"
     }
    ]
   },
