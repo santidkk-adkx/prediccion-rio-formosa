@@ -1,8 +1,8 @@
 {
- "generado": "2026-12-31T05:16",
+ "generado": "2026-12-31T11:18",
  "altura_hoy": 10.79,
- "hora_lectura": "0",
- "altura_escala_ina": 10.955,
+ "hora_lectura": "6",
+ "altura_escala_ina": 10.885,
  "cateura": null,
  "cateura_previo": {
   "activo": false,
@@ -34,8 +34,8 @@
    "ya_superada": false,
    "prob": {
     "3": 0.025,
-    "7": 0.1777869134787391,
-    "14": 0.24444864195198912
+    "7": 0.025,
+    "14": 0.2500074999250014
    },
    "fecha_central": null
   }
