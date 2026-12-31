@@ -237,6 +237,9 @@ def avisos(hoy, corrida):
            for x in M.LECTURAS_DUDOSAS]
     if hoy.date() < corrida:
         out.append(f"No hay lectura de Formosa de hoy: el pronóstico parte de la del {hoy.date().isoformat()}.")
+    out += [f"El valor diario del INA en {x['puerto']} del {x['fecha']} ({x['ina']:.2f} m) no coincide con Prefectura "
+            f"({x['lectura']:.2f} m a las {x['medido_en'][11:16]}): se usó la lectura de Prefectura."
+            for x in M.INA_DESCARTADOS.values()]
     out += [f"No hay lectura de {M.datos_nombre({'P': 55, 'C': 19}[c])} del {hoy.date().isoformat()}: se repitió la del {f}."
             for c, f in M.ARRASTRADAS.items()]
     return out
