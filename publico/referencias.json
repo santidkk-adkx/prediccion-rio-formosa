@@ -1,14 +1,14 @@
 {
- "generado": "2026-12-31T02:34",
+ "generado": "2026-12-31T05:16",
  "altura_hoy": 10.79,
- "hora_lectura": "21",
- "altura_escala_ina": 10.76,
+ "hora_lectura": "0",
+ "altura_escala_ina": 10.955,
  "cateura": null,
  "cateura_previo": {
   "activo": false,
   "altura": 9.33,
   "fecha": "2026-12-30",
-  "dias_sin_lectura": 0,
+  "dias_sin_lectura": 1,
   "umbral": 9.5,
   "llega": 9.9,
   "faltan_cm": 57
@@ -34,8 +34,8 @@
    "ya_superada": false,
    "prob": {
     "3": 0.025,
-    "7": 0.025,
-    "14": 0.3000030434650285
+    "7": 0.1777869134787391,
+    "14": 0.24444864195198912
    },
    "fecha_central": null
   }
