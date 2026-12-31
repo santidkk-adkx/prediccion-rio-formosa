@@ -91,6 +91,46 @@ def lectura_dudosa(sid, s, dia, valor, medido_en=None, leido=None):
     return True
 
 
+# Cuánto puede salirse el valor diario del INA de lo que midió Prefectura ese mismo día (m). Del 19 al 30/12/2026 lo
+# máximo fue 2 cm en Formosa, 4 en Pilcomayo y 1 en Corrientes. El 31/12 el INA repitió los 10,68 del día
+# anterior con Prefectura en 10,79 en todas las lecturas: el pronóstico arrancó 11 cm abajo.
+MARGEN_INA = {57: 0.06, 55: 0.10, 19: 0.10}
+INA_DESCARTADOS = {}
+
+
+def controlar_ina(sid, s, dias=10):
+    """Cambia el valor diario del INA de los últimos días por la lectura de Prefectura más cercana a las 18 h,
+    pasada a la escala del INA, si queda fuera de todas las lecturas de ese día, tal como se midieron o pasadas a
+    esa escala, por más de MARGEN_INA. La altura que se mide en el puerto es la de Prefectura."""
+    f = Path(__file__).parent / "salida" / "lecturas_prefectura.csv"
+    if not f.exists():
+        return s
+    a = pd.read_csv(f)
+    a = a[a.serie == sid].sort_values("medido_en")
+    s = s.copy()
+    for dia in s.index[-dias:]:
+        op = []
+        for x in a[a.medido_en.str[:10] == dia.date().isoformat()].itertuples():
+            dif, _ = diferencia_escala(sid, s[s.index < dia], {
+                "medidoEn": x.medido_en, "valor": x.valor,
+                "variacion": {"h24": x.var_24h, "h48": x.var_48h, "h72": x.var_72h}})
+            op.append((abs(int(x.medido_en[11:13]) - HORA_VALOR_INA), x.medido_en, float(x.valor), float(x.valor) + dif))
+        if not op:
+            continue
+        v = [y for o in op for y in o[2:]]
+        if min(v) - MARGEN_INA[sid] <= s[dia] <= max(v) + MARGEN_INA[sid]:
+            continue
+        _, hora, leido, nuevo = min(op)
+        INA_DESCARTADOS[(sid, dia.date().isoformat())] = {
+            "puerto": datos_nombre(sid), "fecha": dia.date().isoformat(), "ina": round(float(s[dia]), 2),
+            "medido_en": hora, "lectura": round(leido, 2), "usado": round(nuevo, 3)}
+        s[dia] = round(nuevo, 3)
+        if dia == s.index[-1]:  # el valor de partida es una estimación propia: la página lo dice así
+            RESPALDO_USADO[sid] = {"medidoEn": hora, "valor": leido, "diferencia_escala_m": round(nuevo - leido, 3),
+                                   "pares": 1, "valor_escala_ina": float(s[dia])}
+    return s
+
+
 def _altura(sid):
     d = json.load(open(DATA / f"obs_{sid}.json"))
     # Día hidrológico argentino: UTC−3 fijo (evita los saltos del horario de verano 2007-09)
@@ -100,6 +140,7 @@ def _altura(sid):
     for dia in s.index[-3:]:
         if lectura_dudosa(sid, s, dia, s[dia]):
             s = s.drop(dia)
+    s = controlar_ina(sid, s)
     # respaldo: lectura de Prefectura más nueva que el INA (ver datos.alturas_respaldo)
     r = DATA / "respaldo_pna.json"
     if r.exists():
@@ -355,6 +396,7 @@ def _pilar():
 
 def cargar():
     LECTURAS_DUDOSAS.clear()
+    INA_DESCARTADOS.clear()
     RESPALDO_USADO.clear()
     df = pd.concat({"F": _altura(57), "P": _altura(55), "C": _altura(19)}, axis=1, sort=True).asfreq("D")
     df = df.interpolate(limit=3, limit_area="inside")  # huecos cortos entre dos lecturas
