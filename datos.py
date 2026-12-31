@@ -177,6 +177,30 @@ def _pronostico_ina_guardado(var):
 # Pilcomayo, 4-8 cm menos): modelo._altura las pasa a la escala del INA antes de usarlas.
 RIOALERT_IDS = {57: "formosa_paraguay", 55: "pilcomayo_paraguay", 19: "corrientes"}
 ARCHIVO_LECTURAS = Path(__file__).parent / "salida" / "lecturas_prefectura.csv"
+# Lecturas que Prefectura corrigió en su web y rioalert puede seguir dando con el valor viejo. Se cargan a mano,
+# después de ver la corrección en Prefectura: (serie, hora de la lectura, valor viejo, valor corregido).
+LECTURAS_CORREGIDAS = [("57", "2026-12-30T21:00:00-03:00", 10.90, 10.79)]
+
+
+def corregir_lectura(sid, u):
+    """La lectura `u` de rioalert con LECTURAS_CORREGIDAS aplicadas: en el valor, si es la corregida, y en las
+    variaciones a 24, 48 y 72 h, si salieron de compararla con el valor viejo."""
+    u = {**u, "variacion": dict(u["variacion"])}
+    for serie, cuando, viejo, nuevo in LECTURAS_CORREGIDAS:
+        if serie != str(sid):
+            continue
+        t, mala = datetime.fromisoformat(u["medidoEn"]), datetime.fromisoformat(cuando)
+        if t == mala and abs(u["valor"] - viejo) < 0.005:
+            print(f"lectura de {cuando[:16]} corregida a mano: {viejo} -> {nuevo}")
+            u["valor"] = nuevo
+            u["variacion"] = {k: None if v is None else round(v + nuevo - viejo, 2) for k, v in u["variacion"].items()}
+            continue
+        for k, h in (("h24", 24), ("h48", 48), ("h72", 72)):
+            v = u["variacion"].get(k)
+            cerca = abs(t - timedelta(hours=h) - mala) <= timedelta(hours=3)
+            if v is not None and cerca and abs(u["valor"] - v - viejo) < 0.005:
+                u["variacion"][k] = round(v + viejo - nuevo, 2)
+    return u
 
 
 def alturas_respaldo():
@@ -193,8 +217,8 @@ def alturas_respaldo():
         if u and u.get("valor") is not None and u.get("fuenteId") == "pna":
             # variación respecto de 24, 48 y 72 h antes: da la lectura de la misma hora de los
             # días anteriores, para medir la diferencia de escala con el INA
-            out[str(sid)] = {"medidoEn": u["medidoEn"], "valor": u["valor"],
-                             "variacion": e.get("variacionM") or {}}
+            out[str(sid)] = corregir_lectura(sid, {"medidoEn": u["medidoEn"], "valor": u["valor"],
+                                                   "variacion": e.get("variacionM") or {}})
     (DATA / "respaldo_pna.json").write_text(json.dumps(out))
     # archivo de lecturas, una fila por lectura: sirve para estimar la diferencia de escala y para mostrar
     # la altura de hoy. Si Prefectura corrige una lectura ya archivada, se guarda la corregida.
