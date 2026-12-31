@@ -282,17 +282,19 @@ def regla(e, v, niv):
 
 
 def emergencias(e, hoy):
-    """Bloque del encabezado: indicación oficial vigente, teléfonos y declaración de emergencia. Forma parte
-    del encabezado nuevo, que Santiago pidió mostrar solo con 1983 superada."""
+    """(teléfono principal, bloque con el resto): el 911 va pegado a la altura, para que se vea sin bajar; la indicación
+    oficial, los otros teléfonos y la declaración van después del pronóstico y el mapa. Forma parte del encabezado
+    nuevo, que Santiago pidió mostrar solo con 1983 superada."""
     if e not in ("c83", "defensa"):
-        return ""
+        return "", ""
     d = DECLARACION if DECLARACION and hoy <= DECLARACION["hasta"] else None
     i = INDICACION if INDICACION and (_d(hoy) - _d(INDICACION["revisado"])).days <= INDICACION_DIAS else None
     a = '<a href="{}" target="_blank" rel="noopener">{}</a>'
-    t = f'<p class="et"><b>{_esc(i["titulo"])}</b> {_esc(i["texto"])}</p>' if i else ""
     (n, q), *otros = TELEFONOS
-    t += f'<a class="t1" href="tel:{n}"><b>{n}</b><span>{q}</span></a><div class="t2">'
-    t += "".join(f'<a href="tel:{n}"><b>{n}</b><span>{q}</span></a>' for n, q in otros) + "</div>"
+    principal = (f'<a class="t1" href="tel:{n}"><b>{n}</b><span>'
+                 + (f'<strong>{_esc(i["titulo"])}</strong> Llamá, las 24 horas' if i else q) + "</span></a>")
+    t = f'<p class="et">{_esc(i["texto"])}</p>' if i else ""
+    t += '<div class="t2">' + "".join(f'<a href="tel:{n}"><b>{n}</b><span>{q}</span></a>' for n, q in otros) + "</div>"
     pie = []
     if d:
         pie.append(f'<b>{_esc(d["texto"])}</b> ({a.format(_esc(d["url"]), _esc(d["norma"]))}).')
@@ -300,7 +302,8 @@ def emergencias(e, hoy):
         pie.append(f'Indicación: {a.format(_esc(i["url"]), _esc(i["organismo"]) + ", " + _dm(i["fecha"]))}, '
                    f'revisada el {_dm(i["revisado"])}.')
     pie.append("Esta página no recibe pedidos de ayuda.")
-    return f'<div class="emer" role="group" aria-label="Emergencias">{t}</div><p class="ef">{" ".join(pie)}</p>'
+    return principal, (f'<section class="carta emer" aria-label="Emergencias" data-nosnippet><h2>Emergencias</h2>{t}'
+                       f'<p class="ef">{" ".join(pie)}</p></section>')
 
 
 def lectura(s, puerto="F"):
@@ -485,7 +488,7 @@ def tile_ina(r):
     if not x:
         return ""
     rng = f"{_m(x['bajo'])} a {_m(x['alto'])}" if x["bajo"] is not None and x["alto"] is not None else "&nbsp;"
-    return (f'<div class="tile"><small>Según el INA ({_corta(x["fecha"])})</small><b>{_m(x["valor"])} m</b>'
+    return (f'<div class="tile"><small>Según el INA<br>{_corta(x["fecha"])}</small><b>{_m(x["valor"])} m</b>'
             f"<em>{rng}</em></div>")
 
 
@@ -693,6 +696,7 @@ def html(s, path, r):
             + "Pronóstico a una semana y mapa por barrios. Estimación personal, no oficial.")
     version = s["generado"].replace(":", "").replace("-", "")
 
+    emer = emergencias(r["estado"], (datetime.fromisoformat(s["generado"]) - timedelta(hours=3)).strftime("%Y-%m-%d"))
     pagina = PLANTILLA
     for k, v in {
         "__TITULO__": titulo, "__DESC__": _esc(desc), "__URL__": URL_PUBLICA,
@@ -701,7 +705,7 @@ def html(s, path, r):
         "__NIVEL__": r["estado"], "__COLOR__": col, "__TINTA__": tinta, "__ICONO__": icono, "__ETIQUETA__": etiqueta,
         "__DETALLE__": detalle_estado(r["estado"], r["f0"], r["niveles"]),
         "__REGLA__": regla(r["estado"], r["f0"], r["niveles"]),
-        "__EMERGENCIAS__": emergencias(r["estado"], (datetime.fromisoformat(s["generado"]) - timedelta(hours=3)).strftime("%Y-%m-%d")),
+        "__EMER911__": emer[0], "__EMERGENCIAS__": emer[1],
         "__HOY__": _m(r["f0"]), "__FECHA_HOY__": cuando(r), "__ESCALA__": nota_escala(r),
         "__HOY_LBL__": "última lectura" if r["atraso"] else "hoy", "__LECTURAS__": nota_lecturas(s, r),
         "__VERIFICAR__": nota_verificar(s),
@@ -711,7 +715,7 @@ def html(s, path, r):
         "__CATEURA__": aviso_cateura(r),
         "__COMP__": (f'<div class="comp {r["comp"]["clave"]}"><b><i aria-hidden="true">{r["comp"]["icono"]}</i>'
                      f'{r["comp"]["titulo"]}</b><p>{r["comp"]["texto"]}</p></div>') if r.get("comp") else "",
-        "__MANANA_LBL__": rotulo_manana(r), "__MANANA__": _m(m["central"]), "__MANANA_RNG__": f"{_m(m['p10'])} a {_m(m['p90'])}",
+        "__MANANA_LBL__": rotulo_manana(r), "__MANANA_DIA__": _corta(m["fecha"]), "__MANANA__": _m(m["central"]), "__MANANA_RNG__": f"{_m(m['p10'])} a {_m(m['p90'])}",
         "__SEMANA__": _m(w["central"]), "__SEMANA_LBL__": _corta(w["fecha"]),
         "__SEMANA_RNG__": f"{_m(w['p10'])} a {_m(w['p90'])}",
         "__TILE_INA__": tile_ina(r), "__NOTA_INA__": nota_ina(r),
