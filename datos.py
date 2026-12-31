@@ -181,6 +181,40 @@ ARCHIVO_LECTURAS = Path(__file__).parent / "salida" / "lecturas_prefectura.csv"
 # después de ver la corrección en Prefectura: (serie, hora de la lectura, valor viejo, valor corregido).
 LECTURAS_CORREGIDAS = [("57", "2026-12-30T21:00:00-03:00", 10.90, 10.79)]
 
+# Lecturas con un salto llamativo que se comprobaron en la web de Prefectura: (serie, hora de la lectura, valor).
+LECTURAS_CONFIRMADAS = []
+
+
+class LecturaLlamativa(SystemExit):
+    """Corta la corrida: pedido de Santiago (31/12/2026), es preferible no actualizar la página antes que
+    publicar un dato erróneo. Queda en línea la última versión publicada."""
+
+    def __init__(self, detalle):
+        super().__init__(
+            f"NO PUBLICAR: {detalle} No se actualiza el pronóstico ni la página: queda lo que ya está publicado. No "
+            "hagas commit ni push de nada de esta corrida, ni cambies el código para saltear este control. Avisá en el "
+            "resumen qué lectura es y que hay que comprobarla en https://contenidosweb.prefecturanaval.gob.ar/alturas/. "
+            "Si Prefectura la confirma, se agrega a datos.LECTURAS_CONFIRMADAS; si la corrigió, a LECTURAS_CORREGIDAS.")
+
+
+def controlar_salto(sid, u, filas):
+    """Frena si la lectura cambió demasiado desde la anterior archivada (de hasta 24 h antes): más de 8 cm más 1 cm
+    por hora, o sea 11 cm en 3 h y 20 en 12 h. Sin falsas alarmas en Formosa (1296 pares de lecturas del INA y
+    todas las de esta crecida) ni en Pilcomayo arriba de 7 m; en Corrientes arriba de 7 m, 1 en 224. El 30/12/2026
+    Prefectura informó 10,90 por 10,79: 19 cm en 3 h."""
+    if any(s == str(sid) and t == u["medidoEn"] and abs(v - u["valor"]) < 0.005 for s, t, v in LECTURAS_CONFIRMADAS):
+        return
+    t = datetime.fromisoformat(u["medidoEn"])
+    previas = [(datetime.fromisoformat(x[2]), float(x[3])) for x in filas[1:] if x[0] == str(sid)]
+    previas = [p for p in previas if timedelta(0) < t - p[0] <= timedelta(hours=24)]
+    if not previas:
+        return
+    t0, v0 = max(previas)
+    horas = (t - t0).total_seconds() / 3600
+    if abs(u["valor"] - v0) > 0.08 + 0.01 * horas + 1e-6:
+        raise LecturaLlamativa(f"la lectura de {ESTACIONES[int(sid)]} de {u['medidoEn'][:16].replace('T', ' ')} da "
+                               f"{u['valor']:.2f} m, contra {v0:.2f} m de {horas:.0f} h antes: un salto llamativo.")
+
 
 def corregir_lectura(sid, u):
     """La lectura `u` de rioalert con LECTURAS_CORREGIDAS aplicadas: en el valor, si es la corregida, y en las
@@ -219,7 +253,6 @@ def alturas_respaldo():
             # días anteriores, para medir la diferencia de escala con el INA
             out[str(sid)] = corregir_lectura(sid, {"medidoEn": u["medidoEn"], "valor": u["valor"],
                                                    "variacion": e.get("variacionM") or {}})
-    (DATA / "respaldo_pna.json").write_text(json.dumps(out))
     # archivo de lecturas, una fila por lectura: sirve para estimar la diferencia de escala y para mostrar
     # la altura de hoy. Si Prefectura corrige una lectura ya archivada, se guarda la corregida.
     import csv
@@ -228,6 +261,9 @@ def alturas_respaldo():
     if ARCHIVO_LECTURAS.exists():
         with open(ARCHIVO_LECTURAS, newline="") as f:
             filas = list(csv.reader(f))
+    for k, v in out.items():
+        controlar_salto(k, v, filas)
+    (DATA / "respaldo_pna.json").write_text(json.dumps(out))
     donde = {(x[0], x[2]): i for i, x in enumerate(filas)}
     for k, v in out.items():
         va = v["variacion"]

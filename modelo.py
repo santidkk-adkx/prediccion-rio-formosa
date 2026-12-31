@@ -143,7 +143,7 @@ def diferencia_escala(sid, s, u, max_pares=10):
     lect = {}
     for j, clave in ((0, None), (1, "h24"), (2, "h48"), (3, "h72")):
         var = 0.0 if clave is None else (u.get("variacion") or {}).get(clave)
-        if var is not None:
+        if var is not None and pd.notna(var):
             lect[dia - pd.Timedelta(days=j)] = float(u["valor"]) - float(var)
     arch = Path(__file__).parent / "salida" / "lecturas_prefectura.csv"
     if arch.exists():
