@@ -236,13 +236,28 @@ def detalle_estado(e, v, niv):
     return f"{dif(h)} por encima del nivel de {nombre} ({_m(h)} m)."
 
 
+def regla(e, v, niv):
+    """Regla vertical de la altura de hoy contra evacuación, 1983 y la defensa. Solo en los dos niveles más altos."""
+    if e not in ("c83", "defensa"):
+        return ""
+    marcas = [(niv["evacuacion"], "Evacuación"), (_altura_ref("c83"), "Año 1983"), (_altura_ref("defensa"), "Defensa")]
+    marcas = [(h, t) for h, t in marcas if h is not None]
+    lo, hi = 7.4, max(12.2, v + 0.4)
+    y = lambda h: f"{(h - lo) / (hi - lo) * 100:.1f}%"
+    texto = ", ".join(f"{t.lower()} {_m(h)} m" for h, t in marcas)
+    return (f'<div class="reg" role="img" aria-label="Regla de alturas: {texto}; ahora {_m(v)} m">'
+            f'<s style="height:100%"></s><s style="height:{y(v)}"></s>'
+            + "".join(f'<span style="bottom:{y(h)}"><b>{_m(h)} m</b>{t}</span>' for h, t in marcas)
+            + f'<i style="bottom:{y(v)}">!</i></div>')
+
+
 def emergencias(e, hoy):
-    """Bloque del encabezado: indicación oficial vigente, teléfonos y declaración de emergencia. Aparece desde
-    el nivel de evacuación, o antes si hay una declaración o una indicación vigentes."""
+    """Bloque del encabezado: indicación oficial vigente, teléfonos y declaración de emergencia. Forma parte
+    del encabezado nuevo, que Santiago pidió mostrar solo con 1983 superada."""
+    if e not in ("c83", "defensa"):
+        return ""
     d = DECLARACION if DECLARACION and hoy <= DECLARACION["hasta"] else None
     i = INDICACION if INDICACION and (_d(hoy) - _d(INDICACION["revisado"])).days <= INDICACION_DIAS else None
-    if not (d or i) and e in ("normal", "alerta"):
-        return ""
     a = '<a href="{}" target="_blank" rel="noopener">{}</a>'
     t = f'<p class="et"><b>{_esc(i["titulo"])}</b> {_esc(i["texto"])}</p>' if i else ""
     (n, q), *otros = TELEFONOS
@@ -255,7 +270,7 @@ def emergencias(e, hoy):
         pie.append(f'Indicación: {a.format(_esc(i["url"]), _esc(i["organismo"]) + ", " + _dm(i["fecha"]))}, '
                    f'revisada el {_dm(i["revisado"])}.')
     pie.append("Esta página no recibe pedidos de ayuda.")
-    return f'<div class="emer" role="group" aria-label="Emergencias">{t}<p class="ef">{" ".join(pie)}</p></div>'
+    return f'<div class="emer" role="group" aria-label="Emergencias">{t}</div><p class="ef">{" ".join(pie)}</p>'
 
 
 def lectura(s, puerto="F"):
@@ -655,10 +670,11 @@ def html(s, path, r):
         "__IMG__": f"{URL_PUBLICA}tarjeta.png?v={version}",
         "__NIVEL__": r["estado"], "__COLOR__": col, "__TINTA__": tinta, "__ICONO__": icono, "__ETIQUETA__": etiqueta,
         "__DETALLE__": detalle_estado(r["estado"], r["f0"], r["niveles"]),
+        "__REGLA__": regla(r["estado"], r["f0"], r["niveles"]),
         "__EMERGENCIAS__": emergencias(r["estado"], (datetime.fromisoformat(s["generado"]) - timedelta(hours=3)).strftime("%Y-%m-%d")),
         "__HOY__": _m(r["f0"]), "__FECHA_HOY__": cuando(r), "__ESCALA__": nota_escala(r),
         "__HOY_LBL__": "última lectura" if r["atraso"] else "hoy", "__LECTURAS__": nota_lecturas(s, r),
-        "__CAMBIO__": f"{signo}{r['cambio_cm']} cm {r['lapso']}",
+        "__CAMBIO__": f"{signo}{r['cambio_cm']}&nbsp;cm {r['lapso']}",
         "__FRASE__": r["frase"],
         "__P83__": proximos_riesgos(r),
         "__CATEURA__": aviso_cateura(r),

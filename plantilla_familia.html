@@ -39,20 +39,29 @@ header p{margin:4px 0 0;font-size:14px;color:#c9d6e8}
 .estado{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;border-radius:999px;font-weight:700;font-size:15px;background:__COLOR__;color:__TINTA__}
 .estado i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.35);font-size:14px}
 .det{margin:6px 0 0;font-size:15px;line-height:1.4;color:var(--tinta2)}
-/* Los dos niveles más altos se distinguen también por la forma, no solo por el color (bordó y morado oscuro
-   se parecen, y más para quien no distingue bien los rojos): con 1983 superada, franja a todo el ancho con
-   el renglón adentro; al tope de la defensa, la franja abarca también la altura. Sin animación, a propósito. */
-.s-c83 .estado,.s-defensa .estado{display:flex;gap:10px;padding:0;border-radius:0;background:none;font-size:clamp(19px,5.7vw,24px);line-height:1.2}
-.s-c83 .estado i,.s-defensa .estado i{flex:none;width:32px;height:29px;border-radius:0;background:#fff;color:__COLOR__;clip-path:polygon(50% 0,100% 100%,0 100%);font-size:19px;line-height:1;padding-top:7px}
-.s-c83 .rot,.s-defensa .cab{margin:-18px -18px 0;padding:16px 18px;border-radius:16px 16px 0 0;background:__COLOR__;color:__TINTA__}
-.s-c83 .det,.s-defensa .det{margin-top:8px;color:inherit}
-.s-c83 .hoy{margin-top:16px}
-.s-defensa .cab{margin-bottom:12px}
-.s-defensa .hoy span{color:inherit}
+/* Con 1983 superada o al tope de la defensa: franja a todo el ancho y una regla con el nivel de hoy entre
+   evacuación, 1983 y la defensa, para que la gravedad se entienda sin depender del color. El signo es el de
+   los puntos críticos del mapa. Destella 5 segundos y queda quieto: más tiempo exige un botón para pararlo (WCAG 2.2.2). */
+.s-c83 .estado,.s-defensa .estado{display:flex;gap:14px;padding:0;border-radius:0;background:none;font-size:clamp(19px,5.7vw,24px);line-height:1.2}
+.s-c83 .estado i,.s-defensa .estado i,.reg i{position:relative;z-index:0;flex:none;display:grid;place-items:center;width:32px;height:32px;border:2px solid #fff;border-radius:50%;background:#e02d1b;color:#fff;font-style:normal;font-weight:700;font-size:18px;line-height:1}
+.s-c83 .estado i::before,.s-defensa .estado i::before,.reg i::before{content:"";position:absolute;z-index:-1;inset:-2px;border-radius:50%;background:#ff3b26;transform:scale(1.4);opacity:.35;animation:aviso 1.6s ease-out 3}
+@keyframes aviso{from{transform:scale(1);opacity:.8}to{transform:scale(2.1);opacity:0}}
+@media(prefers-reduced-motion:reduce){.estado i::before,.reg i::before{animation:none!important}}
+.s-c83 .rot,.s-defensa .rot{position:relative;z-index:0;overflow:hidden;margin:-18px -18px 0;padding:16px 18px 16px 22px;border-radius:16px 16px 0 0;background:__COLOR__;color:__TINTA__}
+.s-c83 .cab,.s-defensa .cab{display:grid;grid-template-columns:minmax(0,1fr) 128px;grid-template-rows:auto auto 1fr;column-gap:14px}
+.s-c83 .rot,.s-defensa .rot{grid-column:1/3}
+.s-c83 .hoy,.s-defensa .hoy{grid-area:2/1;gap:6px;margin-top:18px}
+.s-c83 .hoy b,.s-defensa .hoy b{font-size:clamp(36px,11.4vw,46px);white-space:nowrap}
+.s-c83 .det,.s-defensa .det{grid-area:3/1;margin-top:8px}
+.reg{grid-area:2/2/4/3;position:relative;height:212px;margin-top:20px}
+.reg s{position:absolute;left:0;bottom:0;width:26px;border-radius:6px;text-decoration:none;background:#e4e9f0}
+.reg s+s{border-radius:0 0 6px 6px;background:var(--azul)}
+.reg span{position:absolute;left:0;right:0;transform:translateY(100%);border-top:2px solid var(--tinta);padding-left:44px;font-size:12px;line-height:1.2;color:var(--tinta2)}
+.reg span b{display:block;font-size:14px;color:var(--tinta)}
+.reg i{position:absolute;left:-3px;transform:translateY(50%)}
+@media(max-width:350px){.s-c83 .cab,.s-defensa .cab{grid-template-columns:minmax(0,1fr) 112px}.s-c83 .hoy b,.s-defensa .hoy b{font-size:32px}.reg span{padding-left:38px}}
 /* Emergencias: debajo de la altura, a todo el ancho. Los teléfonos se tocan para llamar. */
-.emer{margin:14px -18px 12px;padding:14px 18px;background:#fdeceb;color:var(--tinta)}
-.s-defensa .cab{padding-bottom:0}
-.s-defensa .emer{margin-bottom:0}
+.emer{margin:14px -18px 0;padding:14px 18px;background:#fdeceb;color:var(--tinta)}
 .emer p{margin:0}
 .emer .et{font-size:15px;line-height:1.4;margin-bottom:10px}
 .emer .et b{display:block;font-size:17px}
@@ -65,7 +74,8 @@ header p{margin:4px 0 0;font-size:14px;color:#c9d6e8}
 .t2 b{font-size:19px;line-height:1.15;color:#8e1b1c}
 @media(max-width:359px){.t2{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .t1:focus-visible,.t2 a:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
-.emer .ef{margin-top:10px;font-size:12px;line-height:1.4;color:var(--tinta2)}
+.ef{margin:10px 0 12px;font-size:12px;line-height:1.4;color:var(--tinta2)}
+.ef a{color:inherit}
 .hoy{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:12px}
 .hoy b{font-size:56px;line-height:1;font-weight:700;letter-spacing:-1px}
 .hoy span{color:var(--tinta2);font-size:15px}
@@ -162,11 +172,12 @@ footer a{color:var(--tinta2)}
   <div class="cab">
   <div class="rot">
   <span class="estado"><i aria-hidden="true">__ICONO__</i>__ETIQUETA__</span>
+  </div>
   <p class="det">__DETALLE__</p>
-  </div>
   <div class="hoy"><b>__HOY__ m</b><span>__HOY_LBL__, __FECHA_HOY__ · __CAMBIO__</span></div>
-  __EMERGENCIAS__
+  __REGLA__
   </div>
+  __EMERGENCIAS__
   __LECTURAS__
   <p class="nota">__ESCALA__</p>
   __COMP__
