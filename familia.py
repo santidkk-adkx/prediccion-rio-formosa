@@ -252,12 +252,12 @@ def regla(e, v, niv):
 
 
 def emergencias(e, hoy):
-    """Bloque del encabezado: indicación oficial vigente, teléfonos y declaración de emergencia. Aparece desde
-    el nivel de evacuación, o antes si hay una declaración o una indicación vigentes."""
+    """Bloque del encabezado: indicación oficial vigente, teléfonos y declaración de emergencia. Forma parte
+    del encabezado nuevo, que Santiago pidió mostrar solo con 1983 superada."""
+    if e not in ("c83", "defensa"):
+        return ""
     d = DECLARACION if DECLARACION and hoy <= DECLARACION["hasta"] else None
     i = INDICACION if INDICACION and (_d(hoy) - _d(INDICACION["revisado"])).days <= INDICACION_DIAS else None
-    if not (d or i) and e in ("normal", "alerta"):
-        return ""
     a = '<a href="{}" target="_blank" rel="noopener">{}</a>'
     t = f'<p class="et"><b>{_esc(i["titulo"])}</b> {_esc(i["texto"])}</p>' if i else ""
     (n, q), *otros = TELEFONOS
