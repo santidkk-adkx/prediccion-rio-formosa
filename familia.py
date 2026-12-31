@@ -25,7 +25,7 @@ VENTANAS = (3, 7, 14)
 DESTACADO = 7  # días que se destacan; del resto casi no hay antecedentes en esta crecida y va aparte, plegado
 # Mensaje del botón de WhatsApp: sin alturas, para que no queden viejas al reenviarlo
 TEXTO_COMPARTIR = ("Altura del río Paraguay en Formosa, pronóstico a una semana y mapa por barrios. "
-                   "Es una estimación personal, no oficial. Emergencias: 103 y 106.\n")
+                   "Es una estimación personal, no oficial. Emergencias en Formosa: 911.\n")
 TIPOS = {"historico": "histórico", "oficial": "oficial", "referencia": "referencia",
          "estimado": "estimado", "sin_dato": "sin dato"}
 
@@ -52,11 +52,22 @@ ESTADOS = {  # estado: (color, color del texto sobre el color, icono, etiqueta d
     "defensa": ("#4a0d2b", "#ffffff", "!", "Al tope de la defensa", "al tope de la defensa"),
 }
 
-# Declaración oficial de emergencia o desastre que incluya a la ciudad de Formosa. Se carga a mano,
-# después de verificar la fuente, con las palabras de la norma. None: el cartel no aparece. Ejemplo:
-# {"texto": "Emergencia hídrica declarada", "organismo": "Municipalidad de Formosa",
-#  "fecha": "2026-12-28", "url": "https://...", "hasta": "2027-03-28"}   ("hasta" es opcional)
-DECLARACION = None
+# Encabezado de emergencias. Todo se carga a mano, después de abrir la fuente oficial, y con su fecha.
+# Declaración oficial que alcance a la ciudad de Formosa. None: no aparece. Decreto 340/26, art. 1: "zonas
+# afectadas por las crecidas e inundaciones", 180 días corridos desde el 22/12/2026 (vence el 20/6/2027).
+DECLARACION = {"texto": "Emergencia hídrica vigente en las zonas afectadas de la provincia",
+               "norma": "Decreto 340/26, por 180 días desde el 22/12",
+               "url": "https://agenfor.com.ar/wp-content/uploads/2026/12/D.340-26.pdf", "hasta": "2027-06-20"}
+# Indicación oficial a la población. "revisado" es el último día en que se comprobó que sigue vigente: pasados
+# INDICACION_DIAS sin revisarla deja de mostrarse, para no dar por actual una indicación vieja.
+INDICACION = {"titulo": "¿Te entró agua o tenés que evacuar?",
+              "texto": "Llamá al 911 y no vayas por tu cuenta a un centro de evacuados: desde ahí coordinan el traslado.",
+              "organismo": "Gobierno de Formosa", "fecha": "2026-12-29", "revisado": "2026-12-30",
+              "url": "https://agenfor.com.ar/2026/12/detallan-el-protocolo-para-el-ingreso-de-familias-a-los-centros-de-evacuados/"}
+INDICACION_DIAS = 3
+# 911: Agenfor, 29/12/2026. 107, 103 y 100: formosa.gob.ar/defensacivil/consejos. 106: argentina.gob.ar/prefecturanaval.
+TELEFONOS = [("911", "Evacuación y Policía, 24 horas"), ("107", "Ambulancia"), ("103", "Defensa Civil"),
+             ("100", "Bomberos"), ("106", "Prefectura, en el río")]
 
 
 def _d(s):
@@ -225,19 +236,26 @@ def detalle_estado(e, v, niv):
     return f"{dif(h)} por encima del nivel de {nombre} ({_m(h)} m)."
 
 
-def cartel_declaracion(hoy, d=None):
-    """Cartel de la declaración oficial. Vacío si no hay, si venció o si le falta algún dato."""
-    d = d or DECLARACION
-    if not d:
+def emergencias(e, hoy):
+    """Bloque del encabezado: indicación oficial vigente, teléfonos y declaración de emergencia. Aparece desde
+    el nivel de evacuación, o antes si hay una declaración o una indicación vigentes."""
+    d = DECLARACION if DECLARACION and hoy <= DECLARACION["hasta"] else None
+    i = INDICACION if INDICACION and (_d(hoy) - _d(INDICACION["revisado"])).days <= INDICACION_DIAS else None
+    if not (d or i) and e in ("normal", "alerta"):
         return ""
-    if not all(d.get(k) for k in ("texto", "organismo", "fecha", "url")) or not d["url"].startswith("https://"):
-        print("declaración oficial incompleta: no se muestra")
-        return ""
-    if d.get("hasta") and hoy > d["hasta"]:
-        return ""
-    f = _d(d["fecha"])
-    return (f'<p class="decl"><b>{_esc(d["texto"])}</b> {_esc(d["organismo"])}, {f.day}/{f.month}/{f.year}. '
-            f'<a href="{_esc(d["url"])}" target="_blank" rel="noopener">Ver la declaración</a></p>')
+    a = '<a href="{}" target="_blank" rel="noopener">{}</a>'
+    t = f'<p class="et"><b>{_esc(i["titulo"])}</b> {_esc(i["texto"])}</p>' if i else ""
+    (n, q), *otros = TELEFONOS
+    t += f'<a class="t1" href="tel:{n}"><b>{n}</b><span>{q}</span></a><div class="t2">'
+    t += "".join(f'<a href="tel:{n}"><b>{n}</b><span>{q}</span></a>' for n, q in otros) + "</div>"
+    pie = []
+    if d:
+        pie.append(f'<b>{_esc(d["texto"])}</b> ({a.format(_esc(d["url"]), _esc(d["norma"]))}).')
+    if i:
+        pie.append(f'Indicación: {a.format(_esc(i["url"]), _esc(i["organismo"]) + ", " + _dm(i["fecha"]))}, '
+                   f'revisada el {_dm(i["revisado"])}.')
+    pie.append("Esta página no recibe pedidos de ayuda.")
+    return f'<div class="emer" role="group" aria-label="Emergencias">{t}<p class="ef">{" ".join(pie)}</p></div>'
 
 
 def lectura(s, puerto="F"):
@@ -635,9 +653,9 @@ def html(s, path, r):
         "__TITULO__": titulo, "__DESC__": _esc(desc), "__URL__": URL_PUBLICA,
         "__COMPARTIR__": "https://wa.me/?text=" + quote(TEXTO_COMPARTIR + URL_PUBLICA),
         "__IMG__": f"{URL_PUBLICA}tarjeta.png?v={version}",
-        "__COLOR__": col, "__TINTA__": tinta, "__ICONO__": icono, "__ETIQUETA__": etiqueta,
+        "__NIVEL__": r["estado"], "__COLOR__": col, "__TINTA__": tinta, "__ICONO__": icono, "__ETIQUETA__": etiqueta,
         "__DETALLE__": detalle_estado(r["estado"], r["f0"], r["niveles"]),
-        "__DECLARACION__": cartel_declaracion(r["hoy"]),
+        "__EMERGENCIAS__": emergencias(r["estado"], (datetime.fromisoformat(s["generado"]) - timedelta(hours=3)).strftime("%Y-%m-%d")),
         "__HOY__": _m(r["f0"]), "__FECHA_HOY__": cuando(r), "__ESCALA__": nota_escala(r),
         "__HOY_LBL__": "última lectura" if r["atraso"] else "hoy", "__LECTURAS__": nota_lecturas(s, r),
         "__CAMBIO__": f"{signo}{r['cambio_cm']} cm {r['lapso']}",
@@ -678,11 +696,22 @@ def tarjeta(s, path, r):
     ax.text(60, 70, "Río Paraguay en Formosa", fontsize=30, weight="bold", color="#0b0b0b", va="center")
     ax.text(60, 112, f"Pronóstico no oficial · actualizado el {r['actualizado']}", fontsize=17,
             color="#5c5c5c", va="center")
-    ancho = max(230, 80 + 15 * len(etiqueta))
-    ax.add_patch(FancyBboxPatch((60, 150), ancho, 50, boxstyle="round,pad=0,rounding_size=25",
-                                fc=col, ec="none"))
-    ax.text(60 + ancho / 2, 176, f"{icono}  {etiqueta}", fontsize=21, weight="bold", color=tinta, ha="center", va="center")
-    ax.text(52, 290, f"{_m(r['f0'])} m", fontsize=88, weight="bold", color="#0b0b0b", va="center")
+    alto = r["estado"] in ("c83", "defensa")
+    if alto:  # franja desde el borde, con su referencia: la tarjeta se reenvía sola, sin el renglón de la página
+        ax.add_patch(plt.Rectangle((0, 132), 700, 234 if r["estado"] == "defensa" else 86, fc=col, ec="none"))
+        ax.add_patch(plt.Polygon([(84, 150), (110, 196), (58, 196)], fc=tinta, ec="none"))
+        ax.text(84, 181, icono, fontsize=22, weight="bold", color=col, ha="center", va="center")
+        ax.text(126, 162, etiqueta, fontsize=28, weight="bold", color=tinta, va="center")
+        ref = _altura_ref(r["estado"])
+        ax.text(127, 198, f"{round((r['f0'] - ref) * 100)} cm más que en 1983 ({_m(ref)} m)" if r["estado"] == "c83" else
+                f"Altura oficial más baja del tope: {_m(ref)} m", fontsize=17, color=tinta, va="center")
+    else:
+        ancho = max(230, 80 + 15 * len(etiqueta))
+        ax.add_patch(FancyBboxPatch((60, 150), ancho, 50, boxstyle="round,pad=0,rounding_size=25",
+                                    fc=col, ec="none"))
+        ax.text(60 + ancho / 2, 176, f"{icono}  {etiqueta}", fontsize=21, weight="bold", color=tinta, ha="center", va="center")
+    ax.text(52, 298 if alto else 290, f"{_m(r['f0'])} m", fontsize=80 if alto else 88, weight="bold", va="center",
+            color=tinta if r["estado"] == "defensa" else "#0b0b0b")
     signo = "+" if r["cambio_cm"] > 0 else ""
     ax.text(62, 386, f"{signo}{r['cambio_cm']} cm {r['lapso']} · Prefectura, {cuando(r)}" if r["hora"] else
             f"{signo}{r['cambio_cm']} cm desde ayer", fontsize=20, color="#3d3d3d", va="center")
