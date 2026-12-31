@@ -31,10 +31,10 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:560px;margin:0 auto;padding:0 14px 32px}
-header{background:#0f2f57;color:#fff;padding:18px 18px 16px}
+header{background:#0f2f57;color:#fff;padding:13px 18px 12px}
 header .in{max-width:560px;margin:0 auto}
-header h1{margin:0;font-size:21px;line-height:1.2}
-header p{margin:4px 0 0;font-size:14px;color:#c9d6e8}
+header h1{margin:0;font-size:clamp(16px,5vw,21px);line-height:1.2}
+header p{margin:2px 0 0;font-size:14px;color:#c9d6e8}
 .carta{background:var(--carta);border-radius:16px;padding:18px;margin-top:14px;box-shadow:0 1px 2px rgba(11,11,11,.06)}
 .estado{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;border-radius:999px;font-weight:700;font-size:15px;background:#8e1b1c;color:#ffffff}
 .estado i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.35);font-size:14px}
@@ -60,35 +60,34 @@ header p{margin:4px 0 0;font-size:14px;color:#c9d6e8}
 .reg span b{display:block;font-size:14px;color:var(--tinta)}
 .reg i{position:absolute;left:-3px;transform:translateY(50%)}
 @media(max-width:350px){.s-c83 .cab,.s-defensa .cab{grid-template-columns:minmax(0,1fr) 112px}.s-c83 .hoy b,.s-defensa .hoy b{font-size:32px}.reg span{padding-left:38px}}
-/* Emergencias: debajo de la altura, a todo el ancho. Los teléfonos se tocan para llamar. */
-.emer{margin:14px -18px 0;padding:14px 18px;background:#fdeceb;color:var(--tinta)}
-.emer p{margin:0}
-.emer .et{font-size:15px;line-height:1.4;margin-bottom:10px}
-.emer .et b{display:block;font-size:17px}
+/* Emergencias: el 911 cierra la carta de la altura; el resto va después del mapa. Se tocan para llamar. */
+.emer .et{margin:4px 0 10px;font-size:15px;line-height:1.4;color:var(--tinta2)}
+.emer .t2{margin-top:8px}
 .emer a{color:inherit}
 .t1,.t2 a{display:flex;align-items:center;text-decoration:none;border-radius:10px}
-.emer .t1{gap:12px;min-height:52px;padding:6px 14px;background:#8e1b1c;color:#fff;font-size:15px;line-height:1.25}
+.t1{gap:14px;min-height:56px;margin-top:14px;padding:8px 14px;background:#8e1b1c;color:#fff;font-size:15px;line-height:1.25}
 .t1 b{font-size:28px;line-height:1}
-.t2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.t1 strong{display:block}
+.t2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .t2 a{flex-direction:column;justify-content:flex-start;min-height:52px;padding:7px 2px;background:#fff;border:1px solid #8e1b1c;text-align:center;font-size:12px;line-height:1.2}
 .t2 b{font-size:19px;line-height:1.15;color:#8e1b1c}
 @media(max-width:359px){.t2{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .t1:focus-visible,.t2 a:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
-.ef{margin:10px 0 12px;font-size:12px;line-height:1.4;color:var(--tinta2)}
+.ef{margin:12px 0 0;font-size:12px;line-height:1.4;color:var(--tinta2)}
 .ef a{color:inherit}
 .hoy{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:12px}
 .hoy b{font-size:56px;line-height:1;font-weight:700;letter-spacing:-1px}
 .hoy span{color:var(--tinta2);font-size:15px}
-.frase{margin:14px 0 0;font-size:17px;line-height:1.5}
+.frase{margin:6px 0 0;font-size:17px;line-height:1.5}
 .comp{margin-top:14px;padding:12px 14px;border-radius:12px;background:#eef4fc;border-left:4px solid var(--azul)}
 .comp b{display:flex;align-items:center;gap:8px;font-size:16px}
 .comp b i{font-style:normal;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--azul);color:#fff;font-size:12px}
 .comp p{margin:4px 0 0;font-size:15px;color:var(--tinta2);line-height:1.45}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .tile{background:var(--carta);border-radius:14px;padding:12px 9px;box-shadow:0 1px 2px rgba(11,11,11,.06)}
-.tile small{display:block;color:var(--tinta3);font-size:13px;line-height:1.2;min-height:3.6em}
+.tile small{display:block;color:var(--tinta3);font-size:13px;line-height:1.25;min-height:2.5em}
 .tile b{display:block;font-size:clamp(19px,5.9vw,24px);margin-top:4px;white-space:nowrap}
-.ina{margin:8px 4px 0}
+.carta>.nota:not(.sinlec)+.ina,.carta>.comp+.nota,.carta>.p83+.nota{margin-top:12px}
 .ina a{color:inherit}
 details.carta summary{font-size:17px;font-weight:700;cursor:pointer;min-height:24px}
 details.carta p{margin:10px 0 0;font-size:15px;color:var(--tinta2)}
@@ -106,6 +105,8 @@ th{color:var(--tinta3);font-weight:600;border-top:0}
 .pasos{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--carta);font-size:15px;line-height:1.5;color:var(--tinta2)}
 .pasos b{color:var(--tinta)}
 h2{font-size:17px;margin:0 0 4px}
+.tit{margin:16px 4px 8px}
+.tit+.tiles{margin-top:0}
 .nota{color:var(--tinta3);font-size:13px;margin:0}
 #graf{position:relative;margin-top:10px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #graf svg{display:block;width:100%;height:auto;overflow:visible}
@@ -178,27 +179,21 @@ footer a{color:var(--tinta2)}
   <div class="reg" role="img" aria-label="Regla de alturas: evacuación 8,30 m, año 1983 10,73 m, defensa 11,70 m; ahora 10,90 m"><s style="height:100%"></s><s style="height:72.9%"></s><span style="bottom:18.8%"><b>8,30 m</b>Evacuación</span><span style="bottom:69.4%"><b>10,73 m</b>Año 1983</span><span style="bottom:89.6%"><b>11,70 m</b>Defensa</span><i style="bottom:72.9%">!</i></div>
   </div>
   <p class="nota sinlec"><b>Lectura a verificar.</b> Prefectura informó 10,90 m, después de 10,71 m a las 18. Es un salto inusual y puede ser un error de carga: se hará una doble verificación con la próxima lectura, prevista para las 0 h del jueves 31/12. Si fuera un error, también cambiaría el pronóstico. <a href="https://contenidosweb.prefecturanaval.gob.ar/alturas/" rel="noopener">Ver en Prefectura</a></p>
-  <div class="emer" role="group" aria-label="Emergencias"><p class="et"><b>¿Te entró agua o tenés que evacuar?</b> Llamá al 911 y no vayas por tu cuenta a un centro de evacuados: desde ahí coordinan el traslado.</p><a class="t1" href="tel:911"><b>911</b><span>Evacuación y Policía, 24 horas</span></a><div class="t2"><a href="tel:107"><b>107</b><span>Ambulancia</span></a><a href="tel:103"><b>103</b><span>Defensa Civil</span></a><a href="tel:100"><b>100</b><span>Bomberos</span></a><a href="tel:106"><b>106</b><span>Prefectura, en el río</span></a></div></div><p class="ef"><b>Emergencia hídrica vigente en las zonas afectadas de la provincia</b> (<a href="https://agenfor.com.ar/wp-content/uploads/2026/12/D.340-26.pdf" target="_blank" rel="noopener">Decreto 340/26, por 180 días desde el 22/12</a>). Indicación: <a href="https://agenfor.com.ar/2026/12/detallan-el-protocolo-para-el-ingreso-de-familias-a-los-centros-de-evacuados/" target="_blank" rel="noopener">Gobierno de Formosa, 29/12</a>, revisada el 30/12. Esta página no recibe pedidos de ayuda.</p>
   
-  <p class="nota">Es la lectura de Prefectura, sin ajustes. El pronóstico usa la escala diaria del INA, que para hoy estimo en 10,87 m (3 cm menos) y se parece a lo que se mide en el puerto a la tarde. Mientras el río sube, a la mañana vas a leer algo menos que lo pronosticado para ese día.</p>
-  <div class="comp mas"><b><i aria-hidden="true">▲</i>Sube más rápido de lo previsto</b><p>El pronóstico de ayer esperaba 10,66 m para hoy y el valor del día, en la misma escala, es 10,87 m (21 cm más).</p></div>
-  <p class="frase">Subió 35 cm en las últimas 24 horas. En una semana podría llegar a unos 11,34 m el miércoles 6 de enero (entre 10,90 y 11,74).</p>
-  <div class="p83"><b>En los próximos 7 días</b><ul><li><b>Crecida de 1983 (10,73 m)</b>: ya superada.</li><li><b>Altura de la defensa (11,70 m)</b>: que la pase es <b>poco probable</b>. Más adelante no se puede descartar.</li></ul></div>
+  <a class="t1" href="tel:911"><b>911</b><span><strong>¿Te entró agua o tenés que evacuar?</strong> Llamá, las 24 horas</span></a>
 </section>
 
-
+<h2 class="tit">Pronóstico</h2>
 <div class="tiles" data-nosnippet>
-  <div class="tile"><small>Mañana</small><b>10,99 m</b><em>10,91 a 11,06</em></div>
-  <div class="tile"><small>En una semana (mié 6/1)</small><b>11,34 m</b><em>10,90 a 11,74</em></div>
-  <div class="tile"><small>Según el INA (mié 6/1)</small><b>11,10 m</b><em>10,70 a 11,49</em></div>
+  <div class="tile"><small>Mañana<br>jue 31/12</small><b>10,99 m</b><em>10,91 a 11,06</em></div>
+  <div class="tile"><small>En 7 días<br>mié 6/1</small><b>11,34 m</b><em>10,90 a 11,74</em></div>
+  <div class="tile"><small>Según el INA<br>mié 6/1</small><b>11,10 m</b><em>10,70 a 11,49</em></div>
 </div>
-<p class="nota ina">El INA es el organismo nacional que pronostica el río. Este es su pronóstico del 30/12, sin cambios. No coincide con el de esta página sobre todo porque para hoy daba 10,69 m y el valor del día es 10,87. Corregida esa diferencia, daría unos 11,28 m. <a href="https://alerta.ina.gob.ar/" rel="noopener">Ver en el INA</a></p>
 
 <a class="mapa" href="mapa/"><span>Ver el mapa por barrios<small>Por dónde entraría el agua, día por día</small></span><span aria-hidden="true">→</span></a>
 
-<a class="wsp" href="https://wa.me/?text=Altura%20del%20r%C3%ADo%20Paraguay%20en%20Formosa%2C%20pron%C3%B3stico%20a%20una%20semana%20y%20mapa%20por%20barrios.%20Es%20una%20estimaci%C3%B3n%20personal%2C%20no%20oficial.%20Emergencias%20en%20Formosa%3A%20911.%0Ahttps%3A//santidkk-adkx.github.io/rio-formosa/" target="_blank" rel="noopener">Compartir por WhatsApp</a>
-<button class="wsp" id="instalar" type="button" aria-controls="pasos" aria-expanded="false" hidden>Instalar como app en el celular</button>
-<p class="pasos" id="pasos" role="status" hidden></p>
+<section class="carta emer" aria-label="Emergencias" data-nosnippet><h2>Emergencias</h2><p class="et">Llamá al 911 y no vayas por tu cuenta a un centro de evacuados: desde ahí coordinan el traslado.</p><div class="t2"><a href="tel:107"><b>107</b><span>Ambulancia</span></a><a href="tel:103"><b>103</b><span>Defensa Civil</span></a><a href="tel:100"><b>100</b><span>Bomberos</span></a><a href="tel:106"><b>106</b><span>Prefectura, en el río</span></a></div><p class="ef"><b>Emergencia hídrica vigente en las zonas afectadas de la provincia</b> (<a href="https://agenfor.com.ar/wp-content/uploads/2026/12/D.340-26.pdf" target="_blank" rel="noopener">Decreto 340/26, por 180 días desde el 22/12</a>). Indicación: <a href="https://agenfor.com.ar/2026/12/detallan-el-protocolo-para-el-ingreso-de-familias-a-los-centros-de-evacuados/" target="_blank" rel="noopener">Gobierno de Formosa, 29/12</a>, revisada el 30/12. Esta página no recibe pedidos de ayuda.</p></section>
+
 
 <section class="carta" aria-label="Gráfico">
   <h2>Cómo viene y hacia dónde va</h2>
@@ -211,6 +206,19 @@ footer a{color:var(--tinta2)}
     <span><svg width="16" height="12"><rect width="16" height="12" rx="2" fill="#257de0" fill-opacity=".18"/></svg>Puede variar entre</span>
   </div>
 </section>
+
+<section class="carta" aria-label="El pronóstico en detalle" data-nosnippet>
+  <h2>El pronóstico en detalle</h2>
+  <p class="frase">Subió 35 cm en las últimas 24 horas. En una semana podría llegar a unos 11,34 m el miércoles 6 de enero (entre 10,90 y 11,74).</p>
+  <div class="p83"><b>En los próximos 7 días</b><ul><li><b>Crecida de 1983 (10,73 m)</b>: ya superada.</li><li><b>Altura de la defensa (11,70 m)</b>: que la pase es <b>poco probable</b>. Más adelante no se puede descartar.</li></ul></div>
+  <div class="comp mas"><b><i aria-hidden="true">▲</i>Sube más rápido de lo previsto</b><p>El pronóstico de ayer esperaba 10,66 m para hoy y el valor del día, en la misma escala, es 10,87 m (21 cm más).</p></div>
+  <p class="nota">Es la lectura de Prefectura, sin ajustes. El pronóstico usa la escala diaria del INA, que para hoy estimo en 10,87 m (3 cm menos) y se parece a lo que se mide en el puerto a la tarde. Mientras el río sube, a la mañana vas a leer algo menos que lo pronosticado para ese día.</p>
+  <p class="nota ina">El INA es el organismo nacional que pronostica el río. Este es su pronóstico del 30/12, sin cambios. No coincide con el de esta página sobre todo porque para hoy daba 10,69 m y el valor del día es 10,87. Corregida esa diferencia, daría unos 11,28 m. <a href="https://alerta.ina.gob.ar/" rel="noopener">Ver en el INA</a></p>
+</section>
+
+<a class="wsp" href="https://wa.me/?text=Altura%20del%20r%C3%ADo%20Paraguay%20en%20Formosa%2C%20pron%C3%B3stico%20a%20una%20semana%20y%20mapa%20por%20barrios.%20Es%20una%20estimaci%C3%B3n%20personal%2C%20no%20oficial.%20Emergencias%20en%20Formosa%3A%20911.%0Ahttps%3A//santidkk-adkx.github.io/rio-formosa/" target="_blank" rel="noopener">Compartir por WhatsApp</a>
+<button class="wsp" id="instalar" type="button" aria-controls="pasos" aria-expanded="false" hidden>Instalar como app en el celular</button>
+<p class="pasos" id="pasos" role="status" hidden></p>
 
 <section class="carta" aria-label="Referencias">
   <h2>Referencias</h2>
