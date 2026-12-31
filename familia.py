@@ -65,6 +65,11 @@ INDICACION = {"titulo": "¿Te entró agua o tenés que evacuar?",
               "organismo": "Gobierno de Formosa", "fecha": "2026-12-29", "revisado": "2026-12-30",
               "url": "https://agenfor.com.ar/2026/12/detallan-el-protocolo-para-el-ingreso-de-familias-a-los-centros-de-evacuados/"}
 INDICACION_DIAS = 3
+# Lectura de Prefectura que se publica con aviso porque puede tener un error de carga (pedido de Santiago,
+# 30/12/2026: 19 cm más que tres horas antes). Se carga a mano. El aviso se va solo cuando hay una lectura más
+# nueva o cuando Prefectura corrige esa.
+A_VERIFICAR = {"medido_en": "2026-12-30T21:00:00-03:00", "valor": 10.90, "anterior": "10,71 m a las 18",
+               "proxima": "la próxima lectura, prevista para las 0 h del jueves 31/12"}
 # 911: Agenfor, 29/12/2026. 107, 103 y 100: formosa.gob.ar/defensacivil/consejos. 106: argentina.gob.ar/prefecturanaval.
 TELEFONOS = [("911", "Evacuación y Policía, 24 horas"), ("107", "Ambulancia"), ("103", "Defensa Civil"),
              ("100", "Bomberos"), ("106", "Prefectura, en el río")]
@@ -207,6 +212,22 @@ def nota_lecturas(s, r):
         t.append("Hoy todavía no hay una lectura de Formosa que se pueda usar: se muestra la última y el pronóstico "
                  "parte de ella.")
     return f'<p class="nota sinlec"><b>Atención.</b> {" ".join(t)}</p>' if t else ""
+
+
+def por_verificar(s):
+    """A_VERIFICAR, si esa sigue siendo la última lectura de Formosa."""
+    u, v = s.get("ultima_lectura"), A_VERIFICAR
+    return v if v and u and u["medido_en"] == v["medido_en"] and u["valor"] == v["valor"] else None
+
+
+def nota_verificar(s):
+    v = por_verificar(s)
+    if not v:
+        return ""
+    return (f'<p class="nota sinlec"><b>Lectura a verificar.</b> Prefectura informó {_m(v["valor"])} m, después de '
+            f'{v["anterior"]}. Es un salto inusual y puede ser un error de carga: se hará una doble verificación con '
+            f'{v["proxima"]}. Si fuera un error, también cambiaría el pronóstico. '
+            '<a href="https://contenidosweb.prefecturanaval.gob.ar/alturas/" rel="noopener">Ver en Prefectura</a></p>')
 
 
 def rotulo_manana(r):
@@ -674,6 +695,7 @@ def html(s, path, r):
         "__EMERGENCIAS__": emergencias(r["estado"], (datetime.fromisoformat(s["generado"]) - timedelta(hours=3)).strftime("%Y-%m-%d")),
         "__HOY__": _m(r["f0"]), "__FECHA_HOY__": cuando(r), "__ESCALA__": nota_escala(r),
         "__HOY_LBL__": "última lectura" if r["atraso"] else "hoy", "__LECTURAS__": nota_lecturas(s, r),
+        "__VERIFICAR__": nota_verificar(s),
         "__CAMBIO__": f"{signo}{r['cambio_cm']}&nbsp;cm {r['lapso']}",
         "__FRASE__": r["frase"],
         "__P83__": proximos_riesgos(r),
@@ -731,7 +753,10 @@ def tarjeta(s, path, r):
     signo = "+" if r["cambio_cm"] > 0 else ""
     ax.text(62, 386, f"{signo}{r['cambio_cm']} cm {r['lapso']} · Prefectura, {cuando(r)}" if r["hora"] else
             f"{signo}{r['cambio_cm']} cm desde ayer", fontsize=20, color="#3d3d3d", va="center")
-    if r.get("comp"):
+    if por_verificar(s):
+        ax.text(62, 426, "Lectura a verificar: posible error de carga", fontsize=20, weight="bold",
+                color="#8a5a00", va="center")
+    elif r.get("comp"):
         ax.text(62, 426, f"{r['comp']['icono']} {r['comp']['corto']}", fontsize=20, weight="bold",
                 color="#1a5fb0", va="center")
 
