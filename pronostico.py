@@ -381,6 +381,12 @@ def main():
     obs = df.loc[hoy - pd.Timedelta(days=75):hoy, ["F", "P", "C"]].round(2)
     ahora = datetime.now()  # el servidor está en UTC; el día que cuenta es el de Argentina (UTC-3)
     lecturas, ultima = lecturas_prefectura(hoy, df), ultima_lectura(hoy, df)
+    dudosas = [x for x in M.LECTURAS_DUDOSAS if x["fuente"] == "Prefectura"]
+    if dudosas:
+        import datos
+        x = dudosas[0]
+        raise datos.LecturaLlamativa(f"la lectura de {x['puerto']} de {x['medido_en'][:16].replace('T', ' ')} da "
+                                     f"{x['valor']:.2f} m y cabía esperar unos {x['esperable']:.2f} m.")
     avisos_lecturas = avisos(hoy, (ahora - timedelta(hours=3)).date())
     salida = {
         "generado": ahora.isoformat(timespec="minutes"),
