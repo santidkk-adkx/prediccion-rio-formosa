@@ -255,7 +255,7 @@ def emergencias(e, hoy):
         pie.append(f'Indicación: {a.format(_esc(i["url"]), _esc(i["organismo"]) + ", " + _dm(i["fecha"]))}, '
                    f'revisada el {_dm(i["revisado"])}.')
     pie.append("Esta página no recibe pedidos de ayuda.")
-    return f'<div class="emer" role="group" aria-label="Emergencias">{t}<p class="ef">{" ".join(pie)}</p></div>'
+    return f'<div class="emer" role="group" aria-label="Emergencias">{t}</div><p class="ef">{" ".join(pie)}</p>'
 
 
 def lectura(s, puerto="F"):
