@@ -49,10 +49,23 @@ header p{margin:4px 0 0;font-size:14px;color:#c9d6e8}
 .s-c83 .hoy{margin-top:16px}
 .s-defensa .cab{margin-bottom:12px}
 .s-defensa .hoy span{color:inherit}
-.s-defensa .decl{background:#fff}
-.decl{margin:10px 0 0;padding:10px 12px;border-radius:12px;border:2px solid #8e1b1c;font-size:14px;line-height:1.4;color:var(--tinta2)}
-.decl b{display:block;font-size:16px;color:#8e1b1c}
-.decl a{color:inherit}
+/* Emergencias: debajo de la altura, a todo el ancho. Los teléfonos se tocan para llamar. */
+.emer{margin:14px -18px 12px;padding:14px 18px;background:#fdeceb;color:var(--tinta)}
+.s-defensa .cab{padding-bottom:0}
+.s-defensa .emer{margin-bottom:0}
+.emer p{margin:0}
+.emer .et{font-size:15px;line-height:1.4;margin-bottom:10px}
+.emer .et b{display:block;font-size:17px}
+.emer a{color:inherit}
+.t1,.t2 a{display:flex;align-items:center;text-decoration:none;border-radius:10px}
+.emer .t1{gap:12px;min-height:52px;padding:6px 14px;background:#8e1b1c;color:#fff;font-size:15px;line-height:1.25}
+.t1 b{font-size:28px;line-height:1}
+.t2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.t2 a{flex-direction:column;justify-content:flex-start;min-height:52px;padding:7px 2px;background:#fff;border:1px solid #8e1b1c;text-align:center;font-size:12px;line-height:1.2}
+.t2 b{font-size:19px;line-height:1.15;color:#8e1b1c}
+@media(max-width:359px){.t2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.t1:focus-visible,.t2 a:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+.emer .ef{margin-top:10px;font-size:12px;line-height:1.4;color:var(--tinta2)}
 .hoy{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:12px}
 .hoy b{font-size:56px;line-height:1;font-weight:700;letter-spacing:-1px}
 .hoy span{color:var(--tinta2);font-size:15px}
@@ -151,8 +164,8 @@ footer a{color:var(--tinta2)}
   <span class="estado"><i aria-hidden="true">__ICONO__</i>__ETIQUETA__</span>
   <p class="det">__DETALLE__</p>
   </div>
-  __DECLARACION__
   <div class="hoy"><b>__HOY__ m</b><span>__HOY_LBL__, __FECHA_HOY__ · __CAMBIO__</span></div>
+  __EMERGENCIAS__
   </div>
   __LECTURAS__
   <p class="nota">__ESCALA__</p>
@@ -220,7 +233,7 @@ __ACIERTOS__
   Argentina, el Servicio Meteorológico Nacional, Defensa Civil ni ningún organismo público. El pronóstico es una estimación
   automática que puede equivocarse, sobre todo a más de una semana, y la página puede dejar de actualizarse sin aviso: fijate
   siempre la fecha de arriba. Se ofrece tal cual, sin garantía de ningún tipo, y el autor no se hace responsable por decisiones
-  tomadas a partir de ella. Ante cualquier emergencia, seguí las indicaciones de Defensa Civil (teléfono 103) y Prefectura (106).</p>
+  tomadas a partir de ella. Ante cualquier emergencia, llamá al 911 y seguí las indicaciones oficiales.</p>
   <p><b>Nivel de confianza.</b> El rango probable es del 80 % en todos los plazos, de 1 a 14 días: está calculado para que el río
   quede adentro 8 de cada 10 veces, 1 por encima y 1 por debajo. Lo que cambia con el plazo es el ancho del rango: hoy es de
   __ANCHOS__. Al probar el modelo con los años 2006 a 2025, el río quedó adentro el 78 % de las veces.
