@@ -47,7 +47,7 @@ ESTADOS = {  # estado: (color, color del texto sobre el color, icono, etiqueta d
     "normal": ("#0aac23", "#ffffff", "✓", "Por debajo de alerta", "por debajo de alerta"),
     "alerta": ("#fbb315", "#0b0b0b", "!", "Nivel de alerta", "sobre el nivel de alerta"),
     "evacuacion": ("#dc3c3d", "#ffffff", "!", "Supera evacuación", "sobre el nivel de evacuación"),
-    "c83": ("#8e1b1c", "#ffffff", "!", "Récord histórico", "sobre el récord de 1983"),
+    "c83": ("#8e1b1c", "#ffffff", "!", "Crecida sin precedentes", "sobre el récord de 1983"),
     # "al tope" y no "supera": 11,70 m es el valor oficial más bajo, hay fuentes que dan 12 m
     "defensa": ("#4a0d2b", "#ffffff", "!", "Al tope de la defensa", "al tope de la defensa"),
 }
@@ -214,7 +214,8 @@ def detalle_estado(e, v, niv):
                 "No confirma que el agua haya pasado.")
     if e == "c83":
         h = _altura_ref("c83")
-        return f"{dif(h)} por encima de la crecida de 1983 ({_m(h)} m), que era la mayor registrada en Formosa."
+        return (f"{dif(h)} por encima de la de 1983 ({_m(h)} m), la mayor registrada hasta ahora en Formosa. "
+                f"Supera evacuación por {dif(niv['evacuacion'])}.")
     if e == "normal":
         return f"El nivel de alerta es {_m(niv['alerta'])} m."
     h = niv[e]
@@ -575,7 +576,7 @@ def _escalones(niv):
 SIGNIFICADO = {
     "alerta": "Nivel de alerta: el río está alto y hay que estar atentos.",
     "evacuacion": "Nivel de evacuación: desde esta altura empiezan las evacuaciones en las zonas bajas.",
-    "c83": "Crecida de 1983, la mayor registrada en Formosa hasta ahora. Por encima es récord histórico.",
+    "c83": "Crecida de 1983, la mayor registrada en Formosa hasta ahora. Por encima, la etiqueta pasa a «Crecida sin precedentes».",
     "defensa": "Tope de la defensa, según el valor oficial más bajo (otras fuentes dan 12 m). Desde acá el agua podría pasar por encima.",
 }
 SIGNIFICADO_C83_SUPERADA = "Crecida de 1983, la mayor registrada en Formosa antes de la actual."
