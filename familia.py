@@ -58,12 +58,21 @@ ESTADOS = {  # estado: (color, color del texto sobre el color, icono, etiqueta d
 DECLARACION = {"texto": "Emergencia hídrica vigente en las zonas afectadas de la provincia",
                "norma": "Decreto 340/26, por 180 días desde el 22/12",
                "url": "https://agenfor.com.ar/wp-content/uploads/2026/12/D.340-26.pdf", "hasta": "2027-06-20"}
-# Indicación oficial a la población. "revisado" es el último día en que se comprobó que sigue vigente: pasados
-# INDICACION_DIAS sin revisarla deja de mostrarse, para no dar por actual una indicación vieja.
-INDICACION = {"titulo": "¿Te entró agua o tenés que evacuar?",
-              "texto": "Llamá al 911 y no vayas por tu cuenta a un centro de evacuados: desde ahí coordinan el traslado.",
-              "organismo": "Gobierno de Formosa", "fecha": "2026-12-29", "revisado": "2026-12-30",
-              "url": "https://agenfor.com.ar/2026/12/detallan-el-protocolo-para-el-ingreso-de-familias-a-los-centros-de-evacuados/"}
+# Indicación oficial a la población (indicacion.json). "revisado" es el último día en que se comprobó que sigue
+# vigente: lo actualiza la tarea de la página todas las noches. Pasados INDICACION_DIAS sin revisarla, o con
+# "vigente" en false, deja de mostrarse, para no dar por actual una indicación vieja. Los teléfonos quedan.
+def cargar_indicacion(f=BASE / "indicacion.json"):
+    try:
+        x = json.loads(f.read_text())
+        datetime.strptime(x["revisado"], "%Y-%m-%d"), datetime.strptime(x["fecha"], "%Y-%m-%d")
+        ok = x["vigente"] is True and all(x[k] for k in ("titulo", "texto", "organismo")) and x["url"].startswith("https://")
+        return x if ok else None
+    except Exception as e:  # no puede frenar la publicación de la página
+        print("no se pudo leer indicacion.json:", e)
+        return None
+
+
+INDICACION = cargar_indicacion()
 INDICACION_DIAS = 3
 # Lectura de Prefectura que se publica con aviso porque puede tener un error de carga (pedido de Santiago,
 # 30/12/2026: 19 cm más que tres horas antes). Se carga a mano. El aviso se va solo cuando hay una lectura más
