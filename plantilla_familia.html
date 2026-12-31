@@ -39,6 +39,17 @@ header p{margin:4px 0 0;font-size:14px;color:#c9d6e8}
 .estado{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;border-radius:999px;font-weight:700;font-size:15px;background:__COLOR__;color:__TINTA__}
 .estado i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.35);font-size:14px}
 .det{margin:6px 0 0;font-size:15px;line-height:1.4;color:var(--tinta2)}
+/* Los dos niveles más altos se distinguen también por la forma, no solo por el color (bordó y morado oscuro
+   se parecen, y más para quien no distingue bien los rojos): con 1983 superada, franja a todo el ancho con
+   el renglón adentro; al tope de la defensa, la franja abarca también la altura. Sin animación, a propósito. */
+.s-c83 .estado,.s-defensa .estado{display:flex;gap:10px;padding:0;border-radius:0;background:none;font-size:clamp(19px,5.7vw,24px);line-height:1.2}
+.s-c83 .estado i,.s-defensa .estado i{flex:none;width:32px;height:29px;border-radius:0;background:#fff;color:__COLOR__;clip-path:polygon(50% 0,100% 100%,0 100%);font-size:19px;line-height:1;padding-top:7px}
+.s-c83 .rot,.s-defensa .cab{margin:-18px -18px 0;padding:16px 18px;border-radius:16px 16px 0 0;background:__COLOR__;color:__TINTA__}
+.s-c83 .det,.s-defensa .det{margin-top:8px;color:inherit}
+.s-c83 .hoy{margin-top:16px}
+.s-defensa .cab{margin-bottom:12px}
+.s-defensa .hoy span{color:inherit}
+.s-defensa .decl{background:#fff}
 .decl{margin:10px 0 0;padding:10px 12px;border-radius:12px;border:2px solid #8e1b1c;font-size:14px;line-height:1.4;color:var(--tinta2)}
 .decl b{display:block;font-size:16px;color:#8e1b1c}
 .decl a{color:inherit}
@@ -134,11 +145,15 @@ footer a{color:var(--tinta2)}
 <div class="aviso" role="note"><div class="in"><b>Página personal, no oficial.</b> Es una estimación propia, sin relación con el INA, Prefectura Naval, el SMN ni Defensa Civil. Para decisiones, guiate por los avisos oficiales.</div></div>
 <main>
 
-<section class="carta" aria-label="Situación de hoy" data-nosnippet>
+<section class="carta s-__NIVEL__" aria-label="Situación de hoy" data-nosnippet>
+  <div class="cab">
+  <div class="rot">
   <span class="estado"><i aria-hidden="true">__ICONO__</i>__ETIQUETA__</span>
   <p class="det">__DETALLE__</p>
+  </div>
   __DECLARACION__
   <div class="hoy"><b>__HOY__ m</b><span>__HOY_LBL__, __FECHA_HOY__ · __CAMBIO__</span></div>
+  </div>
   __LECTURAS__
   <p class="nota">__ESCALA__</p>
   __COMP__

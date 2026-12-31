@@ -635,7 +635,7 @@ def html(s, path, r):
         "__TITULO__": titulo, "__DESC__": _esc(desc), "__URL__": URL_PUBLICA,
         "__COMPARTIR__": "https://wa.me/?text=" + quote(TEXTO_COMPARTIR + URL_PUBLICA),
         "__IMG__": f"{URL_PUBLICA}tarjeta.png?v={version}",
-        "__COLOR__": col, "__TINTA__": tinta, "__ICONO__": icono, "__ETIQUETA__": etiqueta,
+        "__NIVEL__": r["estado"], "__COLOR__": col, "__TINTA__": tinta, "__ICONO__": icono, "__ETIQUETA__": etiqueta,
         "__DETALLE__": detalle_estado(r["estado"], r["f0"], r["niveles"]),
         "__DECLARACION__": cartel_declaracion(r["hoy"]),
         "__HOY__": _m(r["f0"]), "__FECHA_HOY__": cuando(r), "__ESCALA__": nota_escala(r),
@@ -678,11 +678,22 @@ def tarjeta(s, path, r):
     ax.text(60, 70, "Río Paraguay en Formosa", fontsize=30, weight="bold", color="#0b0b0b", va="center")
     ax.text(60, 112, f"Pronóstico no oficial · actualizado el {r['actualizado']}", fontsize=17,
             color="#5c5c5c", va="center")
-    ancho = max(230, 80 + 15 * len(etiqueta))
-    ax.add_patch(FancyBboxPatch((60, 150), ancho, 50, boxstyle="round,pad=0,rounding_size=25",
-                                fc=col, ec="none"))
-    ax.text(60 + ancho / 2, 176, f"{icono}  {etiqueta}", fontsize=21, weight="bold", color=tinta, ha="center", va="center")
-    ax.text(52, 290, f"{_m(r['f0'])} m", fontsize=88, weight="bold", color="#0b0b0b", va="center")
+    alto = r["estado"] in ("c83", "defensa")
+    if alto:  # franja desde el borde, con su referencia: la tarjeta se reenvía sola, sin el renglón de la página
+        ax.add_patch(plt.Rectangle((0, 132), 700, 234 if r["estado"] == "defensa" else 86, fc=col, ec="none"))
+        ax.add_patch(plt.Polygon([(84, 150), (110, 196), (58, 196)], fc=tinta, ec="none"))
+        ax.text(84, 181, icono, fontsize=22, weight="bold", color=col, ha="center", va="center")
+        ax.text(126, 162, etiqueta, fontsize=28, weight="bold", color=tinta, va="center")
+        ref = _altura_ref(r["estado"])
+        ax.text(127, 198, f"{round((r['f0'] - ref) * 100)} cm más que en 1983 ({_m(ref)} m)" if r["estado"] == "c83" else
+                f"Altura oficial más baja del tope: {_m(ref)} m", fontsize=17, color=tinta, va="center")
+    else:
+        ancho = max(230, 80 + 15 * len(etiqueta))
+        ax.add_patch(FancyBboxPatch((60, 150), ancho, 50, boxstyle="round,pad=0,rounding_size=25",
+                                    fc=col, ec="none"))
+        ax.text(60 + ancho / 2, 176, f"{icono}  {etiqueta}", fontsize=21, weight="bold", color=tinta, ha="center", va="center")
+    ax.text(52, 298 if alto else 290, f"{_m(r['f0'])} m", fontsize=80 if alto else 88, weight="bold", va="center",
+            color=tinta if r["estado"] == "defensa" else "#0b0b0b")
     signo = "+" if r["cambio_cm"] > 0 else ""
     ax.text(62, 386, f"{signo}{r['cambio_cm']} cm {r['lapso']} · Prefectura, {cuando(r)}" if r["hora"] else
             f"{signo}{r['cambio_cm']} cm desde ayer", fontsize=20, color="#3d3d3d", va="center")
