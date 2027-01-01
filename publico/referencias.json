@@ -1,8 +1,8 @@
 {
- "generado": "2027-01-01T17:17",
- "altura_hoy": 10.87,
- "hora_lectura": "12",
- "altura_escala_ina": 10.89,
+ "generado": "2027-01-01T23:17",
+ "altura_hoy": 10.9,
+ "hora_lectura": "18",
+ "altura_escala_ina": 10.9,
  "cateura": null,
  "cateura_previo": {
   "activo": false,
@@ -35,7 +35,7 @@
    "prob": {
     "3": 0.025,
     "7": 0.025,
-    "14": 0.13334296285596958
+    "14": 0.09375570305371217
    },
    "fecha_central": null
   }
