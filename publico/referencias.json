@@ -1,17 +1,17 @@
 {
- "generado": "2027-01-01T05:16",
- "altura_hoy": 10.84,
- "hora_lectura": "0",
- "altura_escala_ina": 10.877,
+ "generado": "2027-01-01T11:17",
+ "altura_hoy": 10.85,
+ "hora_lectura": "6",
+ "altura_escala_ina": 10.88,
  "cateura": null,
  "cateura_previo": {
   "activo": false,
-  "altura": 9.39,
-  "fecha": "2026-12-31",
-  "dias_sin_lectura": 1,
+  "altura": 9.41,
+  "fecha": "2027-01-01",
+  "dias_sin_lectura": 0,
   "umbral": 9.5,
   "llega": 9.9,
-  "faltan_cm": 51
+  "faltan_cm": 49
  },
  "nota": "probabilidad de superar cada altura en algún día de los próximos 3, 7 y 14 días (aproximada)",
  "referencias": [
@@ -35,7 +35,7 @@
    "prob": {
     "3": 0.025,
     "7": 0.025,
-    "14": 0.025
+    "14": 0.07143540806559978
    },
    "fecha_central": null
   }
